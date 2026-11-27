@@ -25,6 +25,9 @@ require __DIR__ . '/../layouts/gestao_header.php';
         <p class="body-md text-muted mb-0">Controle de saldos físicos recebidos do repack, balanços de inventário e reservas ocultas.</p>
     </div>
     <div class="d-flex align-items-center gap-2 flex-wrap">
+        <button type="button" class="btn btn-outline-primary" style="font-weight: 700; border-radius: 12px; padding: 10px 18px;" onclick="abrirModalImportacaoContagemCsv()">
+            📦 Importar Contagem (CSV)
+        </button>
         <button type="button" class="btn btn-outline-success" style="font-weight: 700; border-radius: 12px; padding: 10px 18px;" onclick="abrirModalImportacaoCsv()">
             📥 Importar B.O. (Excel / CSV)
         </button>
@@ -1332,6 +1335,384 @@ document.addEventListener('DOMContentLoaded', function() {
         </div>
     </div>
 </div>
+
+<!-- ========================================================================= -->
+<!-- MODAL DE IMPORTAÇÃO DE CONTAGEM / BALANÇO (CSV EXTERNO)                   -->
+<!-- ========================================================================= -->
+<div class="modal fade" id="modalImportarContagemCsv" tabindex="-1" aria-labelledby="modalImportarContagemCsvLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content" style="border-radius: 20px; border: none; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);">
+            
+            <div class="modal-header" style="background: linear-gradient(135deg, #1E293B, #0F172A); color: #FFFFFF; padding: 20px 24px; border-top-left-radius: 20px; border-top-right-radius: 20px;">
+                <div class="d-flex align-items-center gap-3">
+                    <div style="width: 48px; height: 48px; background: rgba(59, 130, 246, 0.2); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 24px; border: 1px solid #3B82F6;">
+                        📦
+                    </div>
+                    <div>
+                        <h5 class="modal-title" id="modalImportarContagemCsvLabel" style="font-weight: 800; font-size: 20px;">Importar Contagem / Balanço de Estoque (CSV)</h5>
+                        <p class="mb-0 text-muted" style="font-size: 13px; color: #94A3B8 !important;">Atualização automática de estoque a partir de contagem realizada em app externo</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+
+            <div class="modal-body p-4" style="background: #F8FAFC;">
+                
+                <!-- ETAPA 1: SELEÇÃO / UPLOAD -->
+                <div id="etapaUploadContagem">
+                    <div class="card p-3 mb-3 border-0 shadow-sm" style="border-radius: 14px; background: #FFFFFF;">
+                        <ul class="nav nav-pills mb-3" id="pillsTabContagem" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active fw-bold" id="btnAbaArquivoContagem" type="button" onclick="trocarAbaEntradaContagem('arquivo')" style="border-radius: 8px;">
+                                    📁 Selecionar Arquivo CSV
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link fw-bold" id="btnAbaTextoContagem" type="button" onclick="trocarAbaEntradaContagem('texto')" style="border-radius: 8px;">
+                                    📋 Colar Conteúdo CSV
+                                </button>
+                            </li>
+                        </ul>
+
+                        <!-- Opção Arquivo -->
+                        <div id="abaArquivoContainerContagem">
+                            <div class="border border-2 border-dashed p-4 text-center rounded-3" style="background: #F1F5F9; border-color: #CBD5E1 !important; cursor: pointer;" onclick="document.getElementById('inputContagemCsvFile').click()">
+                                <div style="font-size: 38px; margin-bottom: 8px;">📄</div>
+                                <h6 class="fw-bold text-dark mb-1">Clique para escolher o arquivo CSV de contagem</h6>
+                                <p class="text-muted small mb-2">Suporta arquivos com colunas <code>SKU</code>, <code>Qtd_Caixas</code> e <code>Qtd_Avulsas</code></p>
+                                <input type="file" id="inputContagemCsvFile" accept=".csv,text/csv,text/plain" style="display: none;" onchange="atualizarNomeArquivoContagemSelecionado(this)">
+                                <div id="nomeArquivoContagemSelecionado" class="badge bg-primary text-wrap py-2 px-3 d-none" style="font-size: 13px;"></div>
+                            </div>
+                        </div>
+
+                        <!-- Opção Texto Colado -->
+                        <div id="abaTextoContainerContagem" style="display: none;">
+                            <label for="inputContagemCsvTexto" class="form-label fw-bold small text-secondary">Cole as linhas do CSV abaixo:</label>
+                            <textarea id="inputContagemCsvTexto" class="form-control font-monospace" rows="6" placeholder="Data_Hora;Setor;SKU;Descricao;Qtd_Caixas;Qtd_Avulsas;Codigo_Barras&#10;&quot;2026-11-27T11:23:22.869Z&quot;;&quot;Repack (Lojinha )&quot;;&quot;9068&quot;;&quot;SKOL LATA 350ML SH C/12 NPAL&quot;;1;0;&quot;&quot;" style="font-size: 13px;"></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Configurações da Importação -->
+                    <div class="card p-3 mb-4 border-0 shadow-sm" style="border-radius: 14px; background: #FFFFFF;">
+                        <h6 class="fw-bold mb-3 text-dark">⚙️ Opções de Aplicação do Estoque</h6>
+                        
+                        <div class="form-check form-switch mb-3">
+                            <input class="form-check-input" type="checkbox" id="checkZerarEstoqueContagem" checked style="cursor: pointer; width: 2.2em; height: 1.2em;">
+                            <label class="form-check-label fw-bold text-dark ms-2" for="checkZerarEstoqueContagem" style="cursor: pointer;">
+                                Zerar todo o estoque antes de importar (Recomendado para contagem geral limpa)
+                            </label>
+                            <div class="text-muted small ms-4">
+                                Os produtos não presentes nesta contagem ficarão com saldo zero. Garante que o estoque reflita fielmente o inventário físico recente.
+                            </div>
+                        </div>
+
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="checkTratarCaixaComoUnidade" checked style="cursor: pointer; width: 2.2em; height: 1.2em;">
+                            <label class="form-check-label fw-bold text-dark ms-2" for="checkTratarCaixaComoUnidade" style="cursor: pointer;">
+                                Tratar Caixas como Unidades diretas (1 cx = 1 un)
+                            </label>
+                            <div class="text-muted small ms-4">
+                                Ativado momentaneamente para compatibilidade com o formato atual da sua aplicação externa (ex: 5 caixas = 5 unidades).
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2">
+                        <button type="button" class="btn btn-secondary px-4 py-2" data-bs-dismiss="modal" style="border-radius: 10px; font-weight: 600;">Cancelar</button>
+                        <button type="button" id="btnAnalisarContagemCsv" class="btn btn-primary px-4 py-2" onclick="analisarArquivoContagemCsv()" style="border-radius: 10px; font-weight: 700; background: #2563EB;">
+                            Analisar Contagem e Gerar Prévia ➔
+                        </button>
+                    </div>
+                </div>
+
+                <!-- ETAPA 2: PRÉVIA E CONFIRMAÇÃO -->
+                <div id="etapaPreviaContagem" style="display: none;">
+                    
+                    <!-- Cards de Resumo -->
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-3">
+                            <div class="card p-3 border-0 shadow-sm text-center" style="border-radius: 12px; background: #EFF6FF;">
+                                <div class="text-muted small text-uppercase fw-bold">Produtos Identificados</div>
+                                <div id="resumoContagemProdutos" class="fs-4 fw-extrabold text-primary">-</div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card p-3 border-0 shadow-sm text-center" style="border-radius: 12px; background: #ECFDF5;">
+                                <div class="text-muted small text-uppercase fw-bold">Total de Unidades</div>
+                                <div id="resumoContagemUnidades" class="fs-4 fw-extrabold text-success">-</div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card p-3 border-0 shadow-sm text-center" style="border-radius: 12px; background: #FEF3C7;">
+                                <div class="text-muted small text-uppercase fw-bold">Modo de Aplicação</div>
+                                <div id="resumoContagemModo" class="fs-6 fw-bold text-warning pt-1">Zerar e Importar</div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card p-3 border-0 shadow-sm text-center" style="border-radius: 12px; background: #F8FAFC; border: 1px solid #E2E8F0 !important;">
+                                <div class="text-muted small text-uppercase fw-bold">Regra de Caixas</div>
+                                <div id="resumoContagemRegra" class="fs-6 fw-bold text-dark pt-1">1 cx = 1 un</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Alerta de SKUs Desconhecidos (se houver) -->
+                    <div id="alertaSkusDesconhecidosContagem" class="alert alert-warning mb-3 d-none" style="border-radius: 12px;">
+                        <h6 class="fw-bold mb-1">⚠️ SKUs não localizados no catálogo do Repack:</h6>
+                        <div id="listaSkusDesconhecidosContagem" class="small"></div>
+                        <div class="text-muted small mt-1">Esses itens não foram importados pois seus códigos não constam na tabela de produtos.</div>
+                    </div>
+
+                    <!-- Tabela de Confronto -->
+                    <div class="card border-0 shadow-sm mb-4" style="border-radius: 14px; overflow: hidden; background: #FFFFFF;">
+                        <div class="p-3 border-bottom bg-light d-flex justify-content-between align-items-center">
+                            <h6 class="fw-bold mb-0 text-dark">📋 Confronto de Estoque para Aplicação</h6>
+                            <span class="badge bg-secondary" id="badgeTotalLinhasContagem"></span>
+                        </div>
+                        <div class="table-responsive" style="max-height: 380px;">
+                            <table class="table table-hover align-middle mb-0" style="font-size: 13.5px;">
+                                <thead class="table-light sticky-top">
+                                    <tr>
+                                        <th>SKU</th>
+                                        <th>Produto</th>
+                                        <th class="text-center">Caixas / Avulsas</th>
+                                        <th class="text-center">Saldo Atual</th>
+                                        <th class="text-center">Novo Saldo (Contagem)</th>
+                                        <th class="text-center">Diferença</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbodyPreviaContagem"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Formulário de Envio Final -->
+                    <form id="formImportarContagemFinal" method="POST" action="<?= APP_URL ?>/gestao/estoque/importar-contagem">
+                        <input type="hidden" name="csrf_token" value="<?= $csrfToken ?>">
+                        <input type="hidden" name="conteudo_csv" id="hiddenContagemCsvConteudo" value="">
+                        <input type="hidden" name="nome_arquivo" id="hiddenContagemCsvNomeArquivo" value="">
+                        <input type="hidden" name="zerar_estoque" id="hiddenContagemZerarEstoque" value="1">
+                        <input type="hidden" name="tratar_caixa_como_unidade" id="hiddenContagemTratarCaixaComoUnidade" value="1">
+
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pt-2 border-top">
+                            <button type="button" class="btn btn-outline-secondary px-3" onclick="voltarUploadContagem()" style="border-radius: 10px; font-weight: 600;">
+                                ⬅ Voltar e Ajustar
+                            </button>
+                            <button type="button" id="btnConfirmarContagemFinal" class="btn btn-success px-4" onclick="submeterImportacaoContagemFinal()" style="border-radius: 12px; font-weight: 800; height: 50px; font-size: 16px; background: linear-gradient(135deg, #10B981, #059669); border: none; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);">
+                                ✅ Confirmar Atualização do Estoque
+                            </button>
+                        </div>
+                    </form>
+
+                </div>
+
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<script>
+let dadosContagemAtual = null;
+
+function abrirModalImportacaoContagemCsv() {
+    voltarUploadContagem();
+    const modalEl = document.getElementById('modalImportarContagemCsv');
+    const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+    modal.show();
+}
+
+function trocarAbaEntradaContagem(aba) {
+    const abaArquivo = document.getElementById('abaArquivoContainerContagem');
+    const abaTexto = document.getElementById('abaTextoContainerContagem');
+    const btnArquivo = document.getElementById('btnAbaArquivoContagem');
+    const btnTexto = document.getElementById('btnAbaTextoContagem');
+
+    if (aba === 'arquivo') {
+        abaArquivo.style.display = 'block';
+        abaTexto.style.display = 'none';
+        btnArquivo.classList.add('active');
+        btnTexto.classList.remove('active');
+    } else {
+        abaArquivo.style.display = 'none';
+        abaTexto.style.display = 'block';
+        btnArquivo.classList.remove('active');
+        btnTexto.classList.add('active');
+    }
+}
+
+function atualizarNomeArquivoContagemSelecionado(input) {
+    const badge = document.getElementById('nomeArquivoContagemSelecionado');
+    if (input.files && input.files[0]) {
+        badge.textContent = '📄 ' + input.files[0].name + ' (' + Math.round(input.files[0].size / 1024) + ' KB)';
+        badge.classList.remove('d-none');
+    } else {
+        badge.classList.add('d-none');
+    }
+}
+
+async function analisarArquivoContagemCsv() {
+    const inputArquivo = document.getElementById('inputContagemCsvFile');
+    const inputTexto = document.getElementById('inputContagemCsvTexto');
+    const checkZerar = document.getElementById('checkZerarEstoqueContagem');
+    const checkTratarCaixa = document.getElementById('checkTratarCaixaComoUnidade');
+    const btn = document.getElementById('btnAnalisarContagemCsv');
+
+    let conteudo = '';
+    let nomeArquivo = 'contagem_repack.csv';
+
+    if (inputArquivo.files && inputArquivo.files.length > 0) {
+        const file = inputArquivo.files[0];
+        nomeArquivo = file.name;
+        btn.disabled = true;
+        btn.innerHTML = '⏳ Lendo arquivo CSV...';
+
+        try {
+            conteudo = await file.text();
+        } catch (e) {
+            alert('Falha ao ler o arquivo CSV selecionado: ' + e.message);
+            btn.disabled = false;
+            btn.innerHTML = 'Analisar Contagem e Gerar Prévia ➔';
+            return;
+        }
+    } else if (inputTexto.value.trim() !== '') {
+        conteudo = inputTexto.value.trim();
+        nomeArquivo = 'contagem_colada_' + (new Date().toISOString().slice(0, 10)) + '.csv';
+    } else {
+        alert('Por favor, selecione um arquivo CSV ou cole o conteúdo da contagem.');
+        return;
+    }
+
+    if (!conteudo || conteudo.trim() === '') {
+        alert('O conteúdo do arquivo CSV está vazio.');
+        return;
+    }
+
+    btn.disabled = true;
+    btn.innerHTML = '⏳ Analisando dados no servidor...';
+
+    const formData = new FormData();
+    formData.append('conteudo_csv', conteudo);
+    formData.append('tratar_caixa_como_unidade', checkTratarCaixa.checked ? '1' : '0');
+
+    try {
+        const response = await fetch('<?= APP_URL ?>/api/gestao/estoque/previa-contagem', {
+            method: 'POST',
+            body: formData
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || data.status === 'error') {
+            throw new Error(data.message || 'Erro ao processar prévia do CSV.');
+        }
+
+        renderizarPreviaContagem(data, nomeArquivo, conteudo, checkZerar.checked, checkTratarCaixa.checked);
+    } catch (err) {
+        alert('Erro ao gerar prévia: ' + err.message);
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = 'Analisar Contagem e Gerar Prévia ➔';
+    }
+}
+
+function renderizarPreviaContagem(data, nomeArquivo, conteudoCsv, zerarEstoque, tratarCaixaComoUnidade) {
+    dadosContagemAtual = data;
+
+    document.getElementById('resumoContagemProdutos').textContent = data.resumo.total_skus_reconhecidos || 0;
+    document.getElementById('resumoContagemUnidades').textContent = (data.resumo.total_unidades || 0) + ' un';
+    document.getElementById('resumoContagemModo').textContent = zerarEstoque ? 'Zerar e Importar' : 'Apenas Atualizar';
+    document.getElementById('resumoContagemModo').className = 'fs-6 fw-bold pt-1 ' + (zerarEstoque ? 'text-danger' : 'text-primary');
+    document.getElementById('resumoContagemRegra').textContent = tratarCaixaComoUnidade ? '1 cx = 1 un (Direta)' : 'Cx com Fator Físico';
+    document.getElementById('badgeTotalLinhasContagem').textContent = (data.itens.length) + ' produtos listados';
+
+    // SKUs desconhecidos
+    const alertaDesc = document.getElementById('alertaSkusDesconhecidosContagem');
+    const listaDesc = document.getElementById('listaSkusDesconhecidosContagem');
+    if (data.desconhecidos && data.desconhecidos.length > 0) {
+        alertaDesc.classList.remove('d-none');
+        listaDesc.innerHTML = data.desconhecidos.map(d => 
+            `<strong>SKU ${escapeHtml(d.sku)}</strong>: ${escapeHtml(d.descricao_csv || 'Sem descrição')} (${d.qtd_caixas} cx, ${d.qtd_avulsas} av)`
+        ).join('<br>');
+    } else {
+        alertaDesc.classList.add('d-none');
+        listaDesc.innerHTML = '';
+    }
+
+    // Tabela de itens
+    const tbody = document.getElementById('tbodyPreviaContagem');
+    tbody.innerHTML = '';
+
+    if (!data.itens || data.itens.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">Nenhum produto válido encontrado no arquivo.</td></tr>';
+    } else {
+        data.itens.forEach(item => {
+            const tr = document.createElement('tr');
+            
+            let badgeDifClass = 'bg-secondary';
+            let sinalDif = '';
+            if (item.diferenca > 0) {
+                badgeDifClass = 'bg-success';
+                sinalDif = '+';
+            } else if (item.diferenca < 0) {
+                badgeDifClass = 'bg-danger';
+            }
+
+            let badgePai = '';
+            if (item.acumulado_em_pai) {
+                badgePai = `<span class="badge bg-info text-dark ms-1" style="font-size: 11px;">Agrupado no SKU Pai</span>`;
+            }
+
+            tr.innerHTML = `
+                <td><span class="badge bg-light text-dark border font-monospace fw-bold">${escapeHtml(item.sku)}</span></td>
+                <td>
+                    <strong>${escapeHtml(item.nome)}</strong>${badgePai}
+                    <div class="text-muted small">${escapeHtml(item.pacote_padrao || '')}</div>
+                </td>
+                <td class="text-center">${item.qtd_caixas} cx / ${item.qtd_avulsas} av</td>
+                <td class="text-center fw-bold text-secondary">${item.saldo_atual} un</td>
+                <td class="text-center fw-bold text-primary fs-6">${item.novo_saldo} un</td>
+                <td class="text-center">
+                    <span class="badge ${badgeDifClass} px-2 py-1" style="font-size: 12px;">${sinalDif}${item.diferenca} un</span>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    // Preenche hidden form
+    document.getElementById('hiddenContagemCsvConteudo').value = conteudoCsv;
+    document.getElementById('hiddenContagemCsvNomeArquivo').value = nomeArquivo;
+    document.getElementById('hiddenContagemZerarEstoque').value = zerarEstoque ? '1' : '';
+    document.getElementById('hiddenContagemTratarCaixaComoUnidade').value = tratarCaixaComoUnidade ? '1' : '';
+
+    // Alterna etapa
+    document.getElementById('etapaUploadContagem').style.display = 'none';
+    document.getElementById('etapaPreviaContagem').style.display = 'block';
+}
+
+function voltarUploadContagem() {
+    document.getElementById('etapaUploadContagem').style.display = 'block';
+    document.getElementById('etapaPreviaContagem').style.display = 'none';
+}
+
+function submeterImportacaoContagemFinal() {
+    const btn = document.getElementById('btnConfirmarContagemFinal');
+    btn.disabled = true;
+    btn.innerHTML = '⏳ Aplicando Novo Estoque...';
+    document.getElementById('formImportarContagemFinal').submit();
+}
+
+function escapeHtml(str) {
+    if (!str) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+</script>
 
 
 <?php require __DIR__ . '/../layouts/gestao_footer.php'; ?>

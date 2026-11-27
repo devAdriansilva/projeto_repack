@@ -1459,6 +1459,29 @@
       - Testes automatizados executados com 100% de aprovação (`tests/test_fase5.php` - 35/35 e `tests/test_produtividade_lote.php` - 11/11).
       - Versão da aplicação incrementada para `v2.10` em `app/config/config.php` e `public/service-worker.js`.
 
+  - [x] **MANUT-115 (27/11/2026):** Importação de Contagem / Balanço de Estoque da Lojinha via Arquivo CSV Externo.
+    - **Demanda do Usuário & Diagnóstico:**
+      - O usuário possui um aplicativo externo de contagem que compartilha a mesma base de SKUs e gera arquivos CSV periódicos (`Data_Hora;Setor;SKU;Descricao;Qtd_Caixas;Qtd_Avulsas;Codigo_Barras`).
+      - Necessidade de atualizar o estoque da Lojinha diretamente a partir da importação deste CSV com opção de zerar o estoque prévio para receber um "payload limpo".
+      - Ajuste momentâneo solicitado: devido a limitações temporárias na outra aplicação, cada valor na coluna `Qtd_Caixas` deve ser interpretado diretamente como unidades (ex: 5 caixas = 5 unidades), mantendo no código e na interface a chave pronta para futura comutação ao fator físico por pacote.
+    - **Solução Implementada:**
+      - **Model `app/models/EstoqueLojinha.php`:**
+        - `extrairFatorPacote()`: helper regex que identifica o multiplicador de unidades em `pacote_padrao` ou no texto da descrição.
+        - `analisarPreviaCsvContagem()`: parser tolerante a delimitadores (`;` ou `,`), agrupador inteligente de SKUs repetidos, resolvedor de SKU acumulador (`produto_pai_id`), cálculo de diferenças contra o estoque atual e detecção de SKUs não cadastrados. Suporte ao parâmetro `$tratarCaixaComoUnidade = true`.
+        - `processarImportacaoContagemCsv()`: execução transacional (`BEGIN / COMMIT / ROLLBACK`), zeramento auditado de produtos excedentes caso `$zerarAntes` esteja marcado, gravação de novos saldos em `estoque_lojinha` e registro detalhado no histórico de inventário (`inventarios_estoque_historico`).
+      - **Controller `app/controllers/GestaoController.php`:**
+        - `apiPreviaCsvContagem()`: endpoint assíncrono para validação imediata e renderização da prévia.
+        - `importarCsvContagem()`: ação protegida por CSRF com feedback via flash messages e log de segurança.
+      - **Interface `app/views/gestao/estoque.php`:**
+        - Adicionado botão **"📦 Importar Contagem (CSV)"** na barra de ações.
+        - Modal `#modalImportarContagemCsv` em 2 etapas com upload de arquivo ou colagem de texto, switches para zeramento prévio e regra de caixas/unidades, cartões de resumo, tabela de confronto de diferenças e envio seguro.
+      - **Roteador `public/index.php`:**
+        - Registro das rotas `/api/gestao/estoque/previa-contagem` e `/gestao/estoque/importar-contagem`.
+    - **Testes & Versionamento:**
+      - Suíte automatizada `tests/test_importacao_csv_contagem.php` criada com 18/18 asserções aprovadas cobrindo o CSV real enviado pelo usuário, modo direto 1:1, modo fator, detecção de desconhecidos e zeramento transacional.
+      - Validação de regressão completa com `tests/test_fase5.php` (35/35) e `tests/test_importacao_csv_bo.php` (23/23).
+      - Versão da aplicação incrementada para `v2.11` em `app/config/config.php` e `public/service-worker.js`.
+
 ---
 
 ## Próximo Passo

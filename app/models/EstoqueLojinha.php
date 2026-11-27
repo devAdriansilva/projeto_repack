@@ -695,4 +695,368 @@ class EstoqueLojinha
             return null;
         }
     }
+
+    /**
+     * Extrai o fator numérico de unidades por pacote/caixa
+     * @param string $pacotePadrao
+     * @param string $descricao
+     * @return int
+     */
+    public static function extrairFatorPacote(string $pacotePadrao, string $descricao = ''): int
+    {
+        if (preg_match('/(?:c\/\s*|c\s+)(\d+)/i', $pacotePadrao, $matches)) {
+            return max(1, (int)$matches[1]);
+        }
+        if (preg_match('/^\s*(\d+)\s*$/', $pacotePadrao, $matches)) {
+            return max(1, (int)$matches[1]);
+        }
+        if ($descricao !== '') {
+            if (preg_match('/(?:SH|CX|FARDO)?\s*C\/?\s*(\d+)/i', $descricao, $matches)) {
+                return max(1, (int)$matches[1]);
+            }
+        }
+        return 1;
+    }
+
+    /**
+     * Analisa o conteúdo de um CSV de contagem/balanço de estoque gerado pelo app externo
+     * @param string $conteudoCsv
+     * @param bool $tratarCaixaComoUnidade Se true, 1 caixa = 1 unidade direta (ajuste solicitado)
+     * @return array
+     */
+    public static function analisarPreviaCsvContagem(string $conteudoCsv, bool $tratarCaixaComoUnidade = true): array
+    {
+        // Remove BOM UTF-8
+        $conteudo = ltrim($conteudoCsv, "\xEF\xBB\xBF");
+        $linhas = explode("\n", str_replace(["\r\n", "\r"], "\n", $conteudo));
+        $linhas = array_values(array_filter($linhas, fn($l) => trim($l) !== ''));
+
+        if (empty($linhas)) {
+            throw new \InvalidArgumentException("O arquivo CSV enviado está vazio.");
+        }
+
+        // Detecta delimitador (; ou ,)
+        $primeiraLinha = $linhas[0];
+        $delimitador = (substr_count($primeiraLinha, ';') >= substr_count($primeiraLinha, ',')) ? ';' : ',';
+
+        // Cabeçalho
+        $cabecalhoRaw = str_getcsv($linhas[0], $delimitador, '"');
+        $mapColunas = [];
+        foreach ($cabecalhoRaw as $idx => $nomeCol) {
+            $colNormalizada = strtolower(trim($nomeCol));
+            if ($colNormalizada === 'sku' || $colNormalizada === 'codigo') {
+                $mapColunas['sku'] = $idx;
+            } elseif (in_array($colNormalizada, ['qtd_caixas', 'qtd caixas', 'caixas', 'qtdcaixas'], true)) {
+                $mapColunas['qtd_caixas'] = $idx;
+            } elseif (in_array($colNormalizada, ['qtd_avulsas', 'qtd avulsas', 'avulsas', 'qtdavulsas', 'unidades'], true)) {
+                $mapColunas['qtd_avulsas'] = $idx;
+            } elseif (in_array($colNormalizada, ['descricao', 'descrição', 'produto', 'nome'], true)) {
+                $mapColunas['descricao'] = $idx;
+            } elseif (in_array($colNormalizada, ['codigo_barras', 'ean', 'barras'], true)) {
+                $mapColunas['codigo_barras'] = $idx;
+            }
+        }
+
+        if (!isset($mapColunas['sku'])) {
+            throw new \InvalidArgumentException("Coluna obrigatória 'SKU' não localizada no cabeçalho do arquivo CSV.");
+        }
+
+        $idxSku = $mapColunas['sku'];
+        $idxCaixas = $mapColunas['qtd_caixas'] ?? null;
+        $idxAvulsas = $mapColunas['qtd_avulsas'] ?? null;
+        $idxDesc = $mapColunas['descricao'] ?? null;
+
+        $pdo = Database::getConnection();
+        $stmtBuscaProd = $pdo->prepare("
+            SELECT id, codigo, nome, foto_url, pacote_padrao, produto_pai_id 
+            FROM produtos 
+            WHERE codigo = :codigo AND deleted_at IS NULL
+            LIMIT 1
+        ");
+
+        $stmtEstoque = $pdo->prepare("
+            SELECT quantidade_total, quantidade_reservada_gestao 
+            FROM estoque_lojinha 
+            WHERE produto_id = :produto_id
+            LIMIT 1
+        ");
+
+        $agrupados = [];
+        $desconhecidos = [];
+        $totalLinhasValidas = 0;
+
+        for ($i = 1; $i < count($linhas); $i++) {
+            $linhaTxt = trim($linhas[$i]);
+            if ($linhaTxt === '') {
+                continue;
+            }
+
+            $colunas = str_getcsv($linhaTxt, $delimitador, '"');
+            $sku = trim((string)($colunas[$idxSku] ?? ''));
+            if ($sku === '') {
+                continue;
+            }
+
+            $totalLinhasValidas++;
+            $descricaoCsv = $idxDesc !== null ? trim((string)($colunas[$idxDesc] ?? '')) : '';
+            $qtdCaixas = $idxCaixas !== null ? max(0, (int)trim((string)($colunas[$idxCaixas] ?? '0'))) : 0;
+            $qtdAvulsas = $idxAvulsas !== null ? max(0, (int)trim((string)($colunas[$idxAvulsas] ?? '0'))) : 0;
+
+            // Busca produto no banco
+            $stmtBuscaProd->execute(['codigo' => $sku]);
+            $produto = $stmtBuscaProd->fetch(\PDO::FETCH_ASSOC);
+
+            if (!$produto) {
+                if (!isset($desconhecidos[$sku])) {
+                    $desconhecidos[$sku] = [
+                        'sku' => $sku,
+                        'descricao_csv' => $descricaoCsv,
+                        'qtd_caixas' => 0,
+                        'qtd_avulsas' => 0,
+                        'linhas' => 0
+                    ];
+                }
+                $desconhecidos[$sku]['qtd_caixas'] += $qtdCaixas;
+                $desconhecidos[$sku]['qtd_avulsas'] += $qtdAvulsas;
+                $desconhecidos[$sku]['linhas']++;
+                continue;
+            }
+
+            // Resolução de SKU Acumulador / Pai
+            $produtoAlvoId = Produto::obterIdAcumulador((int)$produto['id']);
+            $produtoAlvo = $produto;
+            $acumuladoEmPai = false;
+
+            if ($produtoAlvoId !== (int)$produto['id']) {
+                $produtoPai = Produto::buscarPorId($produtoAlvoId);
+                if ($produtoPai) {
+                    $produtoAlvo = $produtoPai;
+                    $acumuladoEmPai = true;
+                }
+            }
+
+            $pidAlvo = (int)$produtoAlvo['id'];
+
+            // Cálculo do Fator e Unidades
+            if ($tratarCaixaComoUnidade) {
+                // Ajuste momentâneo solicitado pelo usuário: 1 caixa = 1 unidade direta
+                $fator = 1;
+                $unidadesLinha = $qtdCaixas + $qtdAvulsas;
+            } else {
+                // Modo padrão de fator do pacote
+                $fator = self::extrairFatorPacote((string)($produto['pacote_padrao'] ?? ''), $descricaoCsv);
+                $unidadesLinha = ($qtdCaixas * $fator) + $qtdAvulsas;
+            }
+
+            if (!isset($agrupados[$pidAlvo])) {
+                $stmtEstoque->execute(['produto_id' => $pidAlvo]);
+                $est = $stmtEstoque->fetch(\PDO::FETCH_ASSOC);
+                $saldoAtual = (int)($est['quantidade_total'] ?? 0);
+                $reservaAtual = (int)($est['quantidade_reservada_gestao'] ?? 0);
+
+                $agrupados[$pidAlvo] = [
+                    'produto_id' => $pidAlvo,
+                    'sku' => (string)$produtoAlvo['codigo'],
+                    'nome' => (string)$produtoAlvo['nome'],
+                    'foto_url' => (string)($produtoAlvo['foto_url'] ?? ''),
+                    'pacote_padrao' => (string)($produtoAlvo['pacote_padrao'] ?? 'Unidade'),
+                    'fator_calculado' => $fator,
+                    'qtd_caixas' => 0,
+                    'qtd_avulsas' => 0,
+                    'unidades_calculadas' => 0,
+                    'saldo_atual' => $saldoAtual,
+                    'reserva_atual' => $reservaAtual,
+                    'acumulado_em_pai' => $acumuladoEmPai,
+                    'skus_originais' => []
+                ];
+            }
+
+            $agrupados[$pidAlvo]['qtd_caixas'] += $qtdCaixas;
+            $agrupados[$pidAlvo]['qtd_avulsas'] += $qtdAvulsas;
+            $agrupados[$pidAlvo]['unidades_calculadas'] += $unidadesLinha;
+            if (!in_array($sku, $agrupados[$pidAlvo]['skus_originais'], true)) {
+                $agrupados[$pidAlvo]['skus_originais'][] = $sku;
+            }
+        }
+
+        // Calcula diferenças para a prévia
+        $itensPrevia = [];
+        $totalUnidades = 0;
+        foreach ($agrupados as $pid => $item) {
+            $novoSaldo = $item['unidades_calculadas'];
+            $item['novo_saldo'] = $novoSaldo;
+            $item['diferenca'] = $novoSaldo - $item['saldo_atual'];
+            $totalUnidades += $novoSaldo;
+            $itensPrevia[] = $item;
+        }
+
+        // Ordena os itens da prévia por nome do produto
+        usort($itensPrevia, fn($a, $b) => strcmp($a['nome'], $b['nome']));
+
+        return [
+            'status' => 'success',
+            'itens' => $itensPrevia,
+            'desconhecidos' => array_values($desconhecidos),
+            'resumo' => [
+                'total_linhas_csv' => $totalLinhasValidas,
+                'total_skus_reconhecidos' => count($itensPrevia),
+                'total_skus_desconhecidos' => count($desconhecidos),
+                'total_unidades' => $totalUnidades,
+                'tratar_caixa_como_unidade' => $tratarCaixaComoUnidade
+            ]
+        ];
+    }
+
+    /**
+     * Processa a importação definitiva do CSV de contagem externa
+     * @param string $conteudoCsv
+     * @param int $gestorId
+     * @param bool $zerarAntes Se true, zera o estoque antes de carregar o novo balanço
+     * @param bool $tratarCaixaComoUnidade Se true, 1 caixa = 1 unidade direta
+     * @param string $nomeArquivo
+     * @return array
+     */
+    public static function processarImportacaoContagemCsv(
+        string $conteudoCsv,
+        int $gestorId,
+        bool $zerarAntes = true,
+        bool $tratarCaixaComoUnidade = true,
+        string $nomeArquivo = 'contagem_repack.csv'
+    ): array {
+        $previa = self::analisarPreviaCsvContagem($conteudoCsv, $tratarCaixaComoUnidade);
+        $itens = $previa['itens'] ?? [];
+
+        if (empty($itens)) {
+            throw new \InvalidArgumentException("Nenhum produto reconhecido no CSV para importação.");
+        }
+
+        $pdo = Database::getConnection();
+        $pdo->beginTransaction();
+
+        try {
+            $pidsImportados = array_column($itens, 'produto_id');
+
+            // 1. Se for para zerar o estoque antes (Payload Limpo)
+            if ($zerarAntes) {
+                // Localiza produtos com saldo positivo que não estão no CSV para auditoria de zeramento
+                $stmtZerados = $pdo->query("
+                    SELECT el.produto_id, el.quantidade_total, el.quantidade_reservada_gestao, p.nome, p.codigo
+                    FROM estoque_lojinha el
+                    JOIN produtos p ON p.id = el.produto_id
+                    WHERE el.quantidade_total > 0
+                ");
+                $produtosComSaldo = $stmtZerados->fetchAll(\PDO::FETCH_ASSOC);
+
+                $stmtHistZeramento = $pdo->prepare("
+                    INSERT INTO inventarios_estoque_historico (
+                        produto_id, usuario_id, saldo_anterior, novo_saldo, diferenca,
+                        tipo_operacao, detalhes_contagem, motivo, created_at
+                    ) VALUES (
+                        :produto_id, :usuario_id, :saldo_anterior, 0, :diferenca,
+                        'substituicao', :detalhes, :motivo, NOW()
+                    )
+                ");
+
+                foreach ($produtosComSaldo as $prodZero) {
+                    $pidZero = (int)$prodZero['produto_id'];
+                    // Se não estiver no CSV atual, zera e grava no histórico
+                    if (!in_array($pidZero, $pidsImportados, true)) {
+                        $saldoAnt = (int)$prodZero['quantidade_total'];
+                        $stmtHistZeramento->execute([
+                            'produto_id' => $pidZero,
+                            'usuario_id' => $gestorId,
+                            'saldo_anterior' => $saldoAnt,
+                            'diferenca' => -$saldoAnt,
+                            'detalhes' => "Zeramento geral prévio ({$nomeArquivo})",
+                            'motivo' => "Zeramento de estoque por importação de contagem limpa: {$nomeArquivo}"
+                        ]);
+                    }
+                }
+
+                // Zera todos os saldos em estoque_lojinha
+                $pdo->exec("
+                    UPDATE estoque_lojinha 
+                    SET quantidade_total = 0, 
+                        quantidade_reservada_gestao = 0, 
+                        updated_at = NOW()
+                ");
+            }
+
+            // 2. Aplica as novas contagens para os itens reconhecidos
+            $stmtUpsert = $pdo->prepare("
+                INSERT INTO estoque_lojinha (produto_id, quantidade_total, quantidade_reservada_gestao, updated_at)
+                VALUES (:produto_id, :novo_saldo, :nova_reserva, NOW())
+                ON DUPLICATE KEY UPDATE
+                    quantidade_total = :novo_saldo_up,
+                    quantidade_reservada_gestao = :nova_reserva_up,
+                    updated_at = NOW()
+            ");
+
+            $stmtHist = $pdo->prepare("
+                INSERT INTO inventarios_estoque_historico (
+                    produto_id, usuario_id, saldo_anterior, novo_saldo, diferenca,
+                    tipo_operacao, detalhes_contagem, motivo, created_at
+                ) VALUES (
+                    :produto_id, :usuario_id, :saldo_anterior, :novo_saldo, :diferenca,
+                    'substituicao', :detalhes_contagem, :motivo, NOW()
+                )
+            ");
+
+            $totalUnidadesImportadas = 0;
+            $totalProdutosAtualizados = 0;
+
+            foreach ($itens as $item) {
+                $pid = (int)$item['produto_id'];
+                $novoSaldo = max(0, (int)$item['unidades_calculadas']);
+                $saldoAnterior = (int)$item['saldo_atual'];
+                $reservaAtual = (int)$item['reserva_atual'];
+                $novaReserva = min($reservaAtual, $novoSaldo);
+                $diferenca = $novoSaldo - $saldoAnterior;
+
+                $stmtUpsert->execute([
+                    'produto_id' => $pid,
+                    'novo_saldo' => $novoSaldo,
+                    'nova_reserva' => $novaReserva,
+                    'novo_saldo_up' => $novoSaldo,
+                    'nova_reserva_up' => $novaReserva
+                ]);
+
+                $detalhesTxt = "Importação CSV Contagem: {$nomeArquivo} (" . 
+                    ($tratarCaixaComoUnidade 
+                        ? "{$item['qtd_caixas']} cx como un + {$item['qtd_avulsas']} av" 
+                        : "{$item['qtd_caixas']} cx x fator {$item['fator_calculado']} + {$item['qtd_avulsas']} av") . ")";
+
+                $stmtHist->execute([
+                    'produto_id' => $pid,
+                    'usuario_id' => $gestorId,
+                    'saldo_anterior' => $saldoAnterior,
+                    'novo_saldo' => $novoSaldo,
+                    'diferenca' => $diferenca,
+                    'detalhes_contagem' => mb_substr($detalhesTxt, 0, 255),
+                    'motivo' => mb_substr("Balanço de estoque via importação de contagem externa: {$nomeArquivo}", 0, 255)
+                ]);
+
+                $totalUnidadesImportadas += $novoSaldo;
+                $totalProdutosAtualizados++;
+            }
+
+            $pdo->commit();
+
+            return [
+                'status' => 'success',
+                'message' => "Importação concluída com sucesso! {$totalProdutosAtualizados} produto(s) atualizado(s), totalizando {$totalUnidadesImportadas} unidades em estoque." . 
+                    ($zerarAntes ? " (O estoque prévio foi zerado)." : ""),
+                'total_produtos' => $totalProdutosAtualizados,
+                'total_unidades' => $totalUnidadesImportadas,
+                'zerar_antes' => $zerarAntes,
+                'tratar_caixa_como_unidade' => $tratarCaixaComoUnidade,
+                'desconhecidos' => $previa['desconhecidos'] ?? []
+            ];
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
 }

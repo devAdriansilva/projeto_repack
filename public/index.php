@@ -179,6 +179,14 @@ switch ($route) {
         (new GestaoController())->importarCsvBO();
         break;
 
+    case '/api/gestao/estoque/previa-contagem':
+        (new GestaoController())->apiPreviaCsvContagem();
+        break;
+
+    case '/gestao/estoque/importar-contagem':
+        (new GestaoController())->importarCsvContagem();
+        break;
+
     // Correção de B.O.
     case '/gestao/bo':
     case '/gestao/correcao_bo':

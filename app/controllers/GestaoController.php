@@ -905,4 +905,94 @@ class GestaoController
         header('Location: ' . APP_URL . '/gestao/colaboradores');
         exit;
     }
+
+    /**
+     * Endpoint Assíncrono: Analisa e retorna a prévia do CSV de contagem/balanço de estoque
+     */
+    public function apiPreviaCsvContagem(): void
+    {
+        header('Content-Type: application/json; charset=UTF-8');
+
+        try {
+            $conteudoCsv = '';
+            if (!empty($_FILES['arquivo_csv']['tmp_name'])) {
+                $conteudoCsv = (string)file_get_contents($_FILES['arquivo_csv']['tmp_name']);
+            } elseif (!empty($_POST['conteudo_csv'])) {
+                $conteudoCsv = (string)$_POST['conteudo_csv'];
+            }
+
+            if (trim($conteudoCsv) === '') {
+                throw new \InvalidArgumentException("Nenhum arquivo ou conteúdo CSV foi enviado.");
+            }
+
+            // Por padrão é true (1 caixa = 1 unidade) conforme ajuste temporário solicitado
+            $tratarCaixaComoUnidade = isset($_POST['tratar_caixa_como_unidade']) 
+                ? (bool)$_POST['tratar_caixa_como_unidade'] 
+                : true;
+
+            $previa = EstoqueLojinha::analisarPreviaCsvContagem($conteudoCsv, $tratarCaixaComoUnidade);
+            echo json_encode($previa, JSON_UNESCAPED_UNICODE);
+            exit;
+        } catch (\Throwable $e) {
+            http_response_code(400);
+            echo json_encode([
+                'status' => 'error',
+                'message' => $e->getMessage()
+            ], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+    }
+
+    /**
+     * Processa a importação definitiva do CSV de contagem/balanço de estoque
+     */
+    public function importarCsvContagem(): void
+    {
+        $this->validarCsrfOuAbortar();
+        $gestorId = (int)$_SESSION['usuario_id'];
+
+        try {
+            $conteudoCsv = '';
+            $nomeArquivo = 'contagem_repack.csv';
+
+            if (!empty($_FILES['arquivo_csv']['tmp_name'])) {
+                $conteudoCsv = (string)file_get_contents($_FILES['arquivo_csv']['tmp_name']);
+                $nomeArquivo = basename((string)$_FILES['arquivo_csv']['name']);
+            } elseif (!empty($_POST['conteudo_csv'])) {
+                $conteudoCsv = (string)$_POST['conteudo_csv'];
+                $nomeArquivo = trim((string)($_POST['nome_arquivo'] ?? 'colado_contagem_' . date('Ymd_His') . '.csv'));
+            }
+
+            if (trim($conteudoCsv) === '') {
+                throw new \InvalidArgumentException("O conteúdo do arquivo CSV está vazio.");
+            }
+
+            $zerarAntes = !empty($_POST['zerar_estoque']);
+            // Por padrão é true conforme ajuste
+            $tratarCaixaComoUnidade = isset($_POST['tratar_caixa_como_unidade']) 
+                ? (bool)$_POST['tratar_caixa_como_unidade'] 
+                : true;
+
+            $resultado = EstoqueLojinha::processarImportacaoContagemCsv(
+                $conteudoCsv,
+                $gestorId,
+                $zerarAntes,
+                $tratarCaixaComoUnidade,
+                $nomeArquivo
+            );
+
+            LogSistema::registrar('INFO', "Importação de contagem de estoque CSV concluída: {$resultado['total_produtos']} produtos, {$resultado['total_unidades']} un." . ($zerarAntes ? " (Estoque zerado previamente)" : ""), [
+                'arquivo' => $nomeArquivo,
+                'resultado' => $resultado,
+                'gestor_id' => $gestorId
+            ]);
+
+            $_SESSION['flash_sucesso'] = "✅ " . $resultado['message'];
+        } catch (\Throwable $e) {
+            $_SESSION['flash_erro'] = "❌ Falha na importação da contagem: " . $e->getMessage();
+        }
+
+        header('Location: ' . APP_URL . '/gestao/estoque');
+        exit;
+    }
 }
