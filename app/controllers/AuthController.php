@@ -135,10 +135,26 @@ class AuthController
             session_start();
         }
 
+        $uri = $_SERVER['REQUEST_URI'] ?? '';
+        $isJson = (strpos($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json') !== false) ||
+                  (strpos($_SERVER['CONTENT_TYPE'] ?? '', 'application/json') !== false) ||
+                  (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') ||
+                  (strpos($uri, '/api/') !== false);
+
         // Verifica inatividade de sessão (30 minutos conforme Seção 15)
         $ultimoAcesso = $_SESSION['ultimo_acesso'] ?? null;
         if ($ultimoAcesso && (time() - $ultimoAcesso > GESTAO_SESSION_TIMEOUT_MINUTOS * 60)) {
             unset($_SESSION['usuario_id'], $_SESSION['perfil'], $_SESSION['nome'], $_SESSION['matricula'], $_SESSION['ultimo_acesso']);
+            if ($isJson) {
+                http_response_code(401);
+                header('Content-Type: application/json; charset=UTF-8');
+                echo json_encode([
+                    'status' => 'error',
+                    'session_expired' => true,
+                    'message' => 'Sua sessão expirou por inatividade. Faça login novamente na Gestão.'
+                ], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
             $_SESSION['flash_erro'] = "Sua sessão expirou por inatividade. Faça login novamente.";
             header('Location: ' . APP_URL . '/gestao/login');
             exit;
@@ -146,19 +162,19 @@ class AuthController
         $_SESSION['ultimo_acesso'] = time();
 
         if (empty($_SESSION['perfil']) || $_SESSION['perfil'] !== 'gestao') {
-            $uri = $_SERVER['REQUEST_URI'] ?? '';
             LogSistema::registrar('SECURITY', "Tentativa de acesso não autorizado à rota administrativa: {$uri}", [
                 'session' => $_SESSION,
                 'ip' => $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1'
             ]);
 
-            $isJson = (strpos($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json') !== false) ||
-                      (strpos($_SERVER['CONTENT_TYPE'] ?? '', 'application/json') !== false);
-
             if ($isJson) {
                 http_response_code(403);
                 header('Content-Type: application/json; charset=UTF-8');
-                echo json_encode(['status' => 'error', 'message' => 'Acesso negado. Perfil de Gestão obrigatório.'], JSON_UNESCAPED_UNICODE);
+                echo json_encode([
+                    'status' => 'error',
+                    'session_expired' => true,
+                    'message' => 'Acesso negado. Identifique-se com as credenciais de Gestão.'
+                ], JSON_UNESCAPED_UNICODE);
                 exit;
             }
 

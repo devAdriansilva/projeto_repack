@@ -740,7 +740,7 @@ class EstoqueLojinha
         $delimitador = (substr_count($primeiraLinha, ';') >= substr_count($primeiraLinha, ',')) ? ';' : ',';
 
         // Cabeçalho
-        $cabecalhoRaw = str_getcsv($linhas[0], $delimitador, '"');
+        $cabecalhoRaw = str_getcsv($linhas[0], $delimitador, '"', "\\");
         $mapColunas = [];
         foreach ($cabecalhoRaw as $idx => $nomeCol) {
             $colNormalizada = strtolower(trim($nomeCol));
@@ -791,7 +791,7 @@ class EstoqueLojinha
                 continue;
             }
 
-            $colunas = str_getcsv($linhaTxt, $delimitador, '"');
+            $colunas = str_getcsv($linhaTxt, $delimitador, '"', "\\");
             $sku = trim((string)($colunas[$idxSku] ?? ''));
             if ($sku === '') {
                 continue;

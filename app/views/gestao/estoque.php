@@ -974,8 +974,18 @@ async function analisarArquivoCsv() {
 
         const resp = await fetch('<?= APP_URL ?>/api/gestao/bo/previa-csv', {
             method: 'POST',
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
             body: formData
         });
+
+        if (resp.status === 401 || resp.status === 403) {
+            alert('Sua sessão expirou por inatividade. Faça login novamente na Gestão.');
+            window.location.href = '<?= APP_URL ?>/gestao/login';
+            return;
+        }
 
         const json = await resp.json();
 
@@ -1079,8 +1089,18 @@ async function recalcularDestinosPrevia() {
 
         const resp = await fetch('<?= APP_URL ?>/api/gestao/bo/previa-csv', {
             method: 'POST',
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
             body: formData
         });
+
+        if (resp.status === 401 || resp.status === 403) {
+            alert('Sua sessão expirou por inatividade. Faça login novamente na Gestão.');
+            window.location.href = '<?= APP_URL ?>/gestao/login';
+            return;
+        }
 
         const json = await resp.json();
         if (resp.ok && json.status === 'success') {
@@ -1598,8 +1618,33 @@ async function analisarArquivoContagemCsv() {
     try {
         const response = await fetch('<?= APP_URL ?>/api/gestao/estoque/previa-contagem', {
             method: 'POST',
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
             body: formData
         });
+
+        if (response.status === 401 || response.status === 403) {
+            let msg = 'Sua sessão expirou por inatividade. Faça login novamente na Gestão para continuar.';
+            try {
+                const errData = await response.json();
+                if (errData && errData.message) msg = errData.message;
+            } catch (_) {}
+            alert(msg);
+            window.location.href = '<?= APP_URL ?>/gestao/login';
+            return;
+        }
+
+        const contentType = response.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) {
+            if (response.redirected) {
+                alert('Sua sessão expirou. Você será redirecionado para a tela de login da Gestão.');
+                window.location.href = '<?= APP_URL ?>/gestao/login';
+                return;
+            }
+            throw new Error('O servidor respondeu com formato inesperado. Por favor, recarregue a página.');
+        }
 
         const data = await response.json();
 

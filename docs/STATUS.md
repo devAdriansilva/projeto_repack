@@ -1482,6 +1482,28 @@
       - Validação de regressão completa com `tests/test_fase5.php` (35/35) e `tests/test_importacao_csv_bo.php` (23/23).
       - Versão da aplicação incrementada para `v2.11` em `app/config/config.php` e `public/service-worker.js`.
 
+  - [x] **MANUT-116 (27/11/2026):** Blindagem contra Erro de Redirecionamento HTML em Requisições Assíncronas de Importação e Expiração de Sessão.
+    - **Diagnóstico da Imagem Enviada pelo Usuário:**
+      - Ao tentar gerar prévia no modal de contagem no ambiente Alwaysdata, o navegador exibiu alerta: `Erro ao gerar prévia: Unexpected token '<', "<!DOCTYPE "... is not valid JSON`.
+      - **Causa Raiz Identificada:**
+        1. A sessão da Gestão expirou (inatividade de 30 minutos ou perda de cookie) enquanto o usuário operava em outro aplicativo para exportar o arquivo CSV.
+        2. O middleware `AuthController::exigirGestao()` detectava inatividade e executava `header('Location: /gestao/login')` em requisições de API caso os headers `Accept` ou `Content-Type` não contivessem textualmente `application/json`.
+        3. A chamada JavaScript `fetch()` acompanhava silenciosamente o redirecionamento 302, recebendo o HTML da página de login (`<!DOCTYPE html>...`). Ao tentar executar `response.json()`, o interpretador quebrava com `Unexpected token '<'`.
+        4. O método `str_getcsv()` em `app/models/EstoqueLojinha.php` não informava o 4º parâmetro `$escape`, gerando advertências de depreciação em versões recentes de PHP.
+    - **Solução Implementada:**
+      - **Middleware `AuthController::exigirGestao()`:**
+        - Detecção expandida para requisições assíncronas via `X-Requested-With`, rotas contendo `/api/` e headers `Accept: application/json`.
+        - Resposta direta com HTTP 401/403 e payload JSON (`{"status": "error", "session_expired": true, "message": "..."}`) em vez de redirecionamento HTTP com HTML.
+      - **Interface `app/views/gestao/estoque.php`:**
+        - Inclusão dos headers `Accept: application/json` e `X-Requested-With: XMLHttpRequest` em todas as chamadas assíncronas dos modais de Contagem e B.O.
+        - Tratamento explícito de expiração de sessão com alerta amigável e redirecionamento limpo para login caso a sessão expire.
+        - Validação de `content-type` antes de tentar parsear o JSON.
+      - **Model `app/models/EstoqueLojinha.php`:**
+        - Normalização das chamadas `str_getcsv()` incluindo explicitamente o parâmetro de escape `'\\'`.
+    - **Testes & Versionamento:**
+      - Todas as baterias de testes automatizados (`test_importacao_csv_contagem.php` 18/18, `test_fase5.php` 35/35 e `test_importacao_csv_bo.php` 23/23) aprovadas.
+      - Versão da aplicação incrementada para `v2.12` em `app/config/config.php` e `public/service-worker.js`.
+
 ---
 
 ## Próximo Passo
