@@ -1504,6 +1504,21 @@
       - Todas as baterias de testes automatizados (`test_importacao_csv_contagem.php` 18/18, `test_fase5.php` 35/35 e `test_importacao_csv_bo.php` 23/23) aprovadas.
       - Versão da aplicação incrementada para `v2.12` em `app/config/config.php` e `public/service-worker.js`.
 
+  - [x] **MANUT-117 (28/11/2026):** Purge e Limpeza de Históricos de Teste Anteriores a 27/11/2026 para Início da Operação Oficial.
+    - **Demanda do Usuário & Diagnóstico:**
+      - Necessidade de zerar e expurgar todos os apontamentos, simulações e compras fictícias registradas durante o período de desenvolvimento e testes prévios a 27/11/2026, garantindo que métricas, relatórios de produtividade e histórico de perdas da gestão iniciem de forma limpa e real.
+      - O catálogo de produtos, usuários/perfis com PINs e os saldos/inventários apurados a partir de 27/11/2026 (incluindo a importação limpa do estoque) foram estritamente preservados.
+    - **Solução Implementada:**
+      - **Migration `database/migrations/013_limpar_historico_pre_27nov.sql`:**
+        - Exclusão ordenada com integridade referencial de registros anteriores a `2026-11-27 00:00:00` nas tabelas: `pedido_itens`, `pedidos`, `carrinho_temporario`, `apontamentos_bo`, `apontamentos_produtividade`, `inventarios_estoque_historico`, `importacoes_csv_log`, `reservas_gestao_historico`, `baixas_administrativas` e `logs_sistema`.
+      - **Script CLI `database/scripts/limpar_historico_pre_27nov.php`:**
+        - Script seguro com suporte a flag `--dry-run`, execução transacional (`BEGIN / COMMIT / ROLLBACK`), contagem de registros afetados e conferência pós-limpeza.
+      - **Execução Real:**
+        - 1.737 registros de testes de desenvolvimento expurgados com sucesso no banco de dados.
+    - **Testes & Versionamento:**
+      - Validação com `database/migrator.php` (migration 013 executada com sucesso), `tests/test_importacao_csv_contagem.php` (18/18), `tests/test_fase5.php` (35/35) e `tests/test_importacao_csv_bo.php` (23/23).
+      - Versão da aplicação mantida estável em `v2.12` e documentada.
+
 ---
 
 ## Próximo Passo

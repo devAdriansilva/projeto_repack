@@ -485,7 +485,7 @@ $rotaAtual = '/' . trim($rotaAtual, '/');
 
             <!-- Atalhos Rápidos da Gestão no Desktop (Com respiro visual e espaçamento calibrado) -->
             <div class="d-flex align-items-center gap-2 flex-shrink-0 ms-1">
-                <a href="<?= APP_URL ?>/gestao/colaboradores" class="btn btn-sm text-nowrap" style="background: rgba(59, 130, 246, 0.15); color: #93C5FD; border: 1.5px solid rgba(59, 130, 246, 0.4); font-size: 12px; font-weight: 700; border-radius: 8px; padding: 5px 10px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: all 0.2s;" title="Gestão de Colaboradores e Reset de PIN">
+                <a href="<?= APP_URL ?>/gestao/colaboradores" class="btn btn-sm text-nowrap <?= strpos($rotaAtual, '/gestao/colaboradores') === 0 ? 'active' : '' ?>" style="<?= strpos($rotaAtual, '/gestao/colaboradores') === 0 ? 'background: #2563EB !important; color: #FFFFFF !important; border: 1.5px solid #60A5FA !important; box-shadow: 0 2px 8px rgba(37, 99, 235, 0.4);' : 'background: rgba(59, 130, 246, 0.15); color: #93C5FD; border: 1.5px solid rgba(59, 130, 246, 0.4);' ?> font-size: 12px; font-weight: 700; border-radius: 8px; padding: 5px 10px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: all 0.2s;" title="Gestão de Colaboradores e Reset de PIN">
                     <span style="font-size: 13px;">👥</span>
                     <span>Equipe</span>
                 </a>
