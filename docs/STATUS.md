@@ -1519,6 +1519,30 @@
       - Validação com `database/migrator.php` (migration 013 executada com sucesso), `tests/test_importacao_csv_contagem.php` (18/18), `tests/test_fase5.php` (35/35) e `tests/test_importacao_csv_bo.php` (23/23).
       - Versão da aplicação mantida estável em `v2.12` e documentada.
 
+  - [x] **MANUT-118 (28/11/2026):** Resolução de Legibilidade e Falta de Contraste na Gestão de Colaboradores e PINs.
+    - **Demanda do Usuário & Diagnóstico:**
+      - O usuário relatou graves falhas de legibilidade e falta de contraste na página de Gestão de Colaboradores e PINs (`app/views/gestao/colaboradores.php`), conforme imagem anexada.
+      - **Causas Raiz Identificadas:**
+        1. Título principal com classe `text-white` em fundo claro do painel da gestão (`#F3F4F6`), tornando-o quase invisível.
+        2. Campo de busca com fundo quase transparente (`rgba(255,255,255,0.08)`), borda tênue e classe `text-white`, tornando placeholder e digitação ilegíveis.
+        3. Tabela construída em bloco escuro isolado (`#1E293B`, `table-dark`), gerando incompatibilidade com o Design System da Gestão e criando textos de perfil invisíveis (`text-muted` escuro sobre fundo preto) e badges de status/ações com contraste lavado.
+    - **Solução Implementada:**
+      - **Padronização Visual com o Design System da Gestão (`card-gestao` & `table-gestao`):**
+        - Título principal readequado para `headline-lg` com cor escura de alto contraste (`var(--gestao-text)` / `#111827`) e subtítulo legível.
+        - Barra de busca e filtros rápidos em card branco com borda nítida `var(--gestao-border)` (`#D1D5DB`), ícone 🔍 e botões de filtro tipo pílula ("Todos", "🔒 PIN Ativo" e "⚠️ Pendente").
+        - Tabela migrada para o padrão `card-gestao` e `table-gestao` com fundo branco `#FFFFFF` e linhas zebradas/hover suaves:
+          - Matrículas em badges com fonte mono e borda de alto contraste.
+          - Nomes em negrito escuro `#0F172A`.
+          - Setores em badges com fundo `#F3F4F6` e texto `#1E293B`.
+          - Perfis com badges semânticos coloridos e nítidos (Gestão em roxo, Operador em verde, Colaborador em cinza neutro).
+          - Status do PIN com badges de altíssimo contraste (Verde `#15803D` sobre `#DCFCE7` para PIN Ativo; Laranja `#92400E` sobre `#FEF3C7` para Pendente).
+          - Botão "Resetar PIN" redesenhado em estilo de alerta elegante e nítido (`#FFFBEB`, borda `#F59E0B`, texto `#B45309`), com hover preenchido e sombra tátil.
+        - Modal de confirmação de reset de PIN migrado para o padrão de modais limpos da Gestão (fundo branco, borda suave, tipografia nítida e botões de ação confortáveis).
+        - Botão "Equipe" no cabeçalho superior (`app/views/layouts/gestao_header.php`) atualizado para exibir estado ativo (`.active`) quando a rota atual for `/gestao/colaboradores`.
+    - **Testes & Versionamento:**
+      - Bateria de testes automatizados (`tests/test_fase5.php` - 35/35 e `tests/test_importacao_csv_bo.php` - 23/23) aprovada com 100% de sucesso.
+      - Versão da aplicação incrementada para `v2.13` em `app/config/config.php` e `public/service-worker.js`.
+
 ---
 
 ## Próximo Passo
