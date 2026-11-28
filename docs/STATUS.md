@@ -1543,6 +1543,26 @@
       - Bateria de testes automatizados (`tests/test_fase5.php` - 35/35 e `tests/test_importacao_csv_bo.php` - 23/23) aprovada com 100% de sucesso.
       - Versão da aplicação incrementada para `v2.13` em `app/config/config.php` e `public/service-worker.js`.
 
+  - [x] **MANUT-119 (28/11/2026):** Isenção de Cronômetro de Trava e Expiração de Reserva no Carrinho para Usuários Master.
+    - **Demanda do Usuário & Diagnóstico:**
+      - A trava de reserva com contagem regressiva (5 a 10 minutos) foi projetada para rotatividade justa entre colaboradores comuns, mas representava um incômodo para usuários com acesso `master` (coordenação e demandas corporativas), que precisam de tempo contínuo para montar requisições sem que o carrinho expire ou esvazie sozinho.
+    - **Solução Implementada:**
+      - **Model `app/models/Pedido.php`:**
+        - `adicionarAoCarrinho()` e `alterarQuantidadeCarrinho()`: para usuários com perfil `master`, a reserva é gravada com validade de longo prazo (365 dias), desabilitando a expiração de curto prazo.
+        - `limparCarrinhosExpirados()`: rotina de limpeza automática blindada com filtro protetor para nunca excluir registros de usuários com `tipo_acesso_lojinha = 'master'`.
+        - `obterResumoComprador()`: ajustado para retornar `segundos_restantes = 0` para usuários Master, sinalizando ausência de cronômetro ativo.
+        - `listarCarrinho()` e `finalizarCheckout()`: busca e fechamento de pedidos de usuários Master desvinculados do filtro restritivo `expiracao_em > NOW()`.
+      - **Controller `app/controllers/LojinhaController.php`:**
+        - Método `carrinho()` agora detecta e repassa a flag `$isMaster` diretamente para a view.
+      - **Interface `app/views/lojinha/carrinho.php`:**
+        - Ocultada a caixa amarela de contagem regressiva (`#caixaTimer`) e os temporizadores individuais por item para usuários Master.
+        - Inserido banner visual elegante: `👑 Acesso Master: Reserva Contínua`, informando que a reserva é permanente até a conclusão do pedido.
+        - Script JavaScript ajustado para não iniciar contadores nem disparar alertas de expiração quando `IS_MASTER` for verdadeiro.
+    - **Testes & Versionamento:**
+      - Nova suíte automatizada `tests/test_carrinho_master_sem_timer.php` criada com 7/7 asserções aprovadas (adição a longo prazo, proteção contra rotina de limpeza, listagem e contraste com usuário comum).
+      - Baterias de regressão (`test_fase5.php` 35/35, `test_importacao_csv_contagem.php` 18/18 e `test_importacao_csv_bo.php` 23/23) aprovadas com 100% de sucesso.
+      - Versão da aplicação incrementada para `v2.14` em `app/config/config.php` e `public/service-worker.js`.
+
 ---
 
 ## Próximo Passo

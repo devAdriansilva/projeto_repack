@@ -58,6 +58,7 @@ $segundosRestantes = (int)($resumo['segundos_restantes'] ?? 0);
     </div>
 <?php else: ?>
 
+<?php if (empty($isMaster)): ?>
     <!-- Caixa de Contagem Regressiva Geral da Reserva do Lote -->
     <div class="timer-trava-box" id="caixaTimer">
         <svg width="32" height="32" fill="currentColor" viewBox="0 0 24 24" style="flex-shrink: 0;">
@@ -73,6 +74,20 @@ $segundosRestantes = (int)($resumo['segundos_restantes'] ?? 0);
             </span>
         </div>
     </div>
+<?php else: ?>
+    <!-- Banner Informativo Exclusivo para Modo Master -->
+    <div class="p-3 mb-4 d-flex align-items-center gap-3 shadow-sm" style="background: linear-gradient(135deg, #EFF6FF, #DBEAFE); border: 2px solid #3B82F6; border-radius: 16px;">
+        <div style="width: 44px; height: 44px; background: #2563EB; color: #FFFFFF; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0;">
+            👑
+        </div>
+        <div>
+            <div class="fw-bold text-primary" style="font-size: 16px;">Acesso Master: Reserva Contínua</div>
+            <div class="small" style="color: #1E40AF; font-weight: 500;">
+                Sem contagem regressiva nem expiração automática. Os itens selecionados permanecem reservados no seu carrinho com total tranquilidade.
+            </div>
+        </div>
+    </div>
+<?php endif; ?>
 
     <div class="row g-4">
         <!-- Lista de Itens Reservados -->
@@ -103,11 +118,13 @@ $segundosRestantes = (int)($resumo['segundos_restantes'] ?? 0);
                                     <div class="text-muted" style="font-size: 13px;">
                                         Código: <strong><?= sanitize_html($item['produto_codigo']) ?></strong>
                                     </div>
-                                    <!-- Contador Regressivo Individual por Item -->
-                                    <div class="item-timer-box text-muted small mt-1 d-flex align-items-center gap-1" data-segundos="<?= (int)$item['segundos_restantes'] ?>">
-                                        <span>⏳ Expira em:</span>
-                                        <strong class="item-timer-display" style="font-family: monospace; font-size: 13px; color: #D97706;">--:--</strong>
-                                    </div>
+                                    <?php if (empty($isMaster)): ?>
+                                        <!-- Contador Regressivo Individual por Item -->
+                                        <div class="item-timer-box text-muted small mt-1 d-flex align-items-center gap-1" data-segundos="<?= (int)$item['segundos_restantes'] ?>">
+                                            <span>⏳ Expira em:</span>
+                                            <strong class="item-timer-display" style="font-family: monospace; font-size: 13px; color: #D97706;">--:--</strong>
+                                        </div>
+                                    <?php endif; ?>
                                 </div>
                             </div>
 
@@ -275,7 +292,9 @@ function atualizarCronometrosIndividuais() {
     setTimeout(atualizarCronometrosIndividuais, 1000);
 }
 
-if (segundosRestantesGeral > 0) {
+const IS_MASTER = <?= !empty($isMaster) ? 'true' : 'false' ?>;
+
+if (!IS_MASTER && segundosRestantesGeral > 0) {
     atualizarCronometroGeral();
     atualizarCronometrosIndividuais();
 }

@@ -333,11 +333,17 @@ class LojinhaController
         $flashErro = $_SESSION['flash_erro'] ?? '';
         unset($_SESSION['flash_sucesso'], $_SESSION['flash_erro']);
 
+        $tipoAcesso = $usuario['tipo_acesso_lojinha'] ?? 'comum';
+        $isGestor = (!empty($_SESSION['usuario_id']) && ($_SESSION['perfil'] ?? '') === 'gestao');
+        $modoSimulacao = $_SESSION['lojinha_modo_simulacao'] ?? 'master';
+        $isMaster = (($isGestor || $tipoAcesso === 'master') && $modoSimulacao !== 'colaborador');
+
         // Lista itens válidos na reserva do colaborador
         $itensCarrinho = Pedido::listarCarrinho((int)$lote['id'], (int)$usuario['id']);
 
         // Resumo consolidado de cotas
         $resumo = Pedido::obterResumoComprador((int)$lote['id'], (int)$usuario['id']);
+        $segundosRestantes = $isMaster ? 0 : (int)($resumo['segundos_restantes'] ?? 0);
 
         require __DIR__ . '/../views/lojinha/carrinho.php';
     }

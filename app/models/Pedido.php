@@ -20,12 +20,18 @@ class Pedido
     /**
      * Remove reservas temporárias expiradas do carrinho
      * Conforme docs/FSD.md Seção 14: DELETE FROM carrinho_temporario WHERE expiracao_em < NOW();
+     * Usuários Master possuem reserva contínua e são preservados da rotina de limpeza
      * @return int Quantidade de registros removidos
      */
     public static function limparCarrinhosExpirados(): int
     {
         $pdo = Database::getConnection();
-        $stmt = $pdo->prepare("DELETE FROM carrinho_temporario WHERE expiracao_em < NOW()");
+        $stmt = $pdo->prepare("
+            DELETE ct FROM carrinho_temporario ct
+            LEFT JOIN usuarios u ON u.id = ct.usuario_id
+            WHERE ct.expiracao_em < NOW()
+              AND (u.tipo_acesso_lojinha IS NULL OR u.tipo_acesso_lojinha != 'master')
+        ");
         $stmt->execute();
         return $stmt->rowCount();
     }
@@ -225,9 +231,12 @@ class Pedido
         }
 
         // 5. Grava ou atualiza a reserva conforme o tempo definido dinamicamente para o lote (padrão 5 min)
-        $minutosTimeout = !empty($lote['tempo_carrinho_minutos']) 
-            ? (int)$lote['tempo_carrinho_minutos'] 
-            : (defined('CARRINHO_TIMEOUT_MINUTOS') ? (int)CARRINHO_TIMEOUT_MINUTOS : 5);
+        // Usuários Master possuem reserva contínua sem limite de tempo (timeout de 365 dias)
+        $minutosTimeout = ($tipoAcesso === 'master')
+            ? (365 * 24 * 60)
+            : (!empty($lote['tempo_carrinho_minutos']) 
+                ? (int)$lote['tempo_carrinho_minutos'] 
+                : (defined('CARRINHO_TIMEOUT_MINUTOS') ? (int)CARRINHO_TIMEOUT_MINUTOS : 5));
         $sessionTokenFinal = $sessionToken !== '' ? $sessionToken : session_id();
 
         if ($itemMeuCarrinho) {
@@ -305,14 +314,23 @@ class Pedido
     {
         $pdo = Database::getConnection();
 
-        $stmt = $pdo->prepare("
+        $uAcesso = Usuario::buscarPorId($usuarioId);
+        $tipoAcesso = $uAcesso['tipo_acesso_lojinha'] ?? 'comum';
+        $isMaster = ($tipoAcesso === 'master');
+
+        $sqlItem = "
             SELECT ct.*, p.nome AS produto_nome, l.limite_itens_por_comprador, l.tempo_carrinho_minutos
             FROM carrinho_temporario ct
             INNER JOIN produtos p ON p.id = ct.produto_id
             INNER JOIN lotes_venda l ON l.id = ct.lote_id
-            WHERE ct.id = :id AND ct.usuario_id = :usuario_id AND ct.expiracao_em > NOW()
-            LIMIT 1
-        ");
+            WHERE ct.id = :id AND ct.usuario_id = :usuario_id
+        ";
+        if (!$isMaster) {
+            $sqlItem .= " AND ct.expiracao_em > NOW()";
+        }
+        $sqlItem .= " LIMIT 1";
+
+        $stmt = $pdo->prepare($sqlItem);
         $stmt->execute(['id' => $carrinhoId, 'usuario_id' => $usuarioId]);
         $item = $stmt->fetch();
 
@@ -338,9 +356,11 @@ class Pedido
                 return ['sucesso' => false, 'mensagem' => $e->getMessage(), 'nova_quantidade' => $qtdAtual];
             }
         } else {
-            $minutosTimeout = !empty($item['tempo_carrinho_minutos']) 
-                ? (int)$item['tempo_carrinho_minutos'] 
-                : (defined('CARRINHO_TIMEOUT_MINUTOS') ? (int)CARRINHO_TIMEOUT_MINUTOS : 5);
+            $minutosTimeout = $isMaster
+                ? (365 * 24 * 60)
+                : (!empty($item['tempo_carrinho_minutos']) 
+                    ? (int)$item['tempo_carrinho_minutos'] 
+                    : (defined('CARRINHO_TIMEOUT_MINUTOS') ? (int)CARRINHO_TIMEOUT_MINUTOS : 5));
             $stmtUp = $pdo->prepare("
                 UPDATE carrinho_temporario
                 SET quantidade = :qtd,
@@ -386,8 +406,11 @@ class Pedido
     {
         self::limparCarrinhosExpirados();
 
-        $pdo = Database::getConnection();
-        $stmt = $pdo->prepare("
+        $uAcesso = Usuario::buscarPorId($usuarioId);
+        $tipoAcesso = $uAcesso['tipo_acesso_lojinha'] ?? 'comum';
+        $isMaster = ($tipoAcesso === 'master');
+
+        $sql = "
             SELECT ct.id AS carrinho_id, ct.lote_id, ct.usuario_id, ct.produto_id, ct.quantidade,
                    ct.expiracao_em, ct.session_token,
                    TIMESTAMPDIFF(SECOND, NOW(), ct.expiracao_em) AS segundos_restantes,
@@ -395,10 +418,15 @@ class Pedido
             FROM carrinho_temporario ct
             INNER JOIN produtos p ON p.id = ct.produto_id
             WHERE ct.lote_id = :lote_id 
-              AND ct.usuario_id = :usuario_id 
-              AND ct.expiracao_em > NOW()
-            ORDER BY ct.created_at ASC
-        ");
+              AND ct.usuario_id = :usuario_id
+        ";
+        if (!$isMaster) {
+            $sql .= " AND ct.expiracao_em > NOW()";
+        }
+        $sql .= " ORDER BY ct.created_at ASC";
+
+        $pdo = Database::getConnection();
+        $stmt = $pdo->prepare($sql);
         $stmt->execute([
             'lote_id' => $loteId,
             'usuario_id' => $usuarioId
@@ -444,19 +472,23 @@ class Pedido
         $totalComprado = (int)$stmtCompras->fetchColumn();
 
         // 3. Itens no carrinho ativo
-        $stmtCarrinho = $pdo->prepare("
+        $isMaster = ($tipoAcesso === 'master');
+        $sqlCarrinho = "
             SELECT COALESCE(SUM(quantidade), 0) AS total_itens,
                    MIN(TIMESTAMPDIFF(SECOND, NOW(), expiracao_em)) AS menor_tempo_segundos
             FROM carrinho_temporario
             WHERE lote_id = :lote_id 
-              AND usuario_id = :usuario_id 
-              AND expiracao_em > NOW()
-        ");
+              AND usuario_id = :usuario_id
+        ";
+        if (!$isMaster) {
+            $sqlCarrinho .= " AND expiracao_em > NOW()";
+        }
+        $stmtCarrinho = $pdo->prepare($sqlCarrinho);
         $stmtCarrinho->execute(['lote_id' => $loteId, 'usuario_id' => $usuarioId]);
         $row = $stmtCarrinho->fetch();
 
         $totalCarrinho = (int)($row['total_itens'] ?? 0);
-        $tempoRestanteSegundos = max(0, (int)($row['menor_tempo_segundos'] ?? 0));
+        $tempoRestanteSegundos = $isMaster ? 0 : max(0, (int)($row['menor_tempo_segundos'] ?? 0));
         $limiteRestante = ($tipoAcesso === 'comum')
             ? max(0, $limiteLote - ($totalComprado + $totalCarrinho))
             : 9999;
@@ -492,18 +524,23 @@ class Pedido
         try {
             $usuario = Usuario::buscarPorId($usuarioId);
             $tipoAcesso = $usuario['tipo_acesso_lojinha'] ?? 'comum';
+            $isMaster = ($tipoAcesso === 'master');
 
             // 2. Busca itens do carrinho com trava de leitura (FOR UPDATE)
-            $stmtItens = $pdo->prepare("
+            $sqlItens = "
                 SELECT ct.id, ct.produto_id, ct.quantidade, ct.expiracao_em,
                        p.nome AS produto_nome, p.codigo AS produto_codigo
                 FROM carrinho_temporario ct
                 INNER JOIN produtos p ON p.id = ct.produto_id
                 WHERE ct.lote_id = :lote_id 
-                  AND ct.usuario_id = :usuario_id 
-                  AND ct.expiracao_em > NOW()
-                FOR UPDATE
-            ");
+                  AND ct.usuario_id = :usuario_id
+            ";
+            if (!$isMaster) {
+                $sqlItens .= " AND ct.expiracao_em > NOW()";
+            }
+            $sqlItens .= " FOR UPDATE";
+
+            $stmtItens = $pdo->prepare($sqlItens);
             $stmtItens->execute([
                 'lote_id' => $loteId,
                 'usuario_id' => $usuarioId
