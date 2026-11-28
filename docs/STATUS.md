@@ -1637,6 +1637,19 @@
       - Validação executada com sucesso nas baterias `tests/test_categorizacao_produtos.php` (28/28) e `tests/test_fase5.php` (35/35).
       - Versão da aplicação mantida em `v2.17`.
 
+  - [x] **MANUT-124 (28/11/2026):** Resolução de Sobreposição e Calibração Espacial na Pílula do Usuário Logado.
+    - **Demanda do Usuário & Diagnóstico:**
+      - O usuário enviou imagem demonstrando que, no crachá do perfil logado na barra de navegação superior (`navbar-user-badge`), o nome do colaborador e o badge de matrícula/categoria (`GEST01`) estavam colidindo quase em sobreposição (`gap-1.5` comprimido e ausência de margem de escape).
+    - **Soluções Implementadas (`app/views/layouts/gestao_header.php`):**
+      - **Calibração Espacial de CSS (`.navbar-user-badge`):**
+        - Criadas classes semânticas específicas: `.user-avatar-circle`, `.user-nome-texto` e `.user-matricula-badge`.
+        - Espaçamento interno aumentado com `gap: 8px` e padding de `4px 12px 4px 6px`.
+        - Inserida margem de escape explícita no nome (`margin-right: 6px; margin-left: 2px`) e no badge de categoria (`margin-left: 2px; padding: 3px 8px`), garantindo que **jamais** ocorra contato ou sobreposição entre o nome e o badge sob qualquer resolução ou zoom.
+        - Em visualização maximizada (`@media min-width: 1400px`), o gap expande para `10px`, o avatar para `28px` e o nome permite até `180px` de largura com margem de `8px`.
+    - **Testes & Versionamento:**
+      - Bateria completa de testes automatizados (`tests/test_fase5.php` 35/35 e `tests/test_gestao_colaboradores.php` 17/17) aprovada com 100% de sucesso.
+      - Versão da aplicação incrementada para `v2.18` em `app/config/config.php` e `public/service-worker.js`.
+
 ---
 
 ## Próximo Passo

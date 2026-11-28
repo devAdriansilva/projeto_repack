@@ -136,6 +136,61 @@ $rotaAtual = '/' . trim($rotaAtual, '/');
             transform: translateY(-1px);
         }
 
+        /* Crachá Desktop do Usuário (Pílula Ergonômica com respiro calibrado) */
+        .navbar-user-badge {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1.5px solid rgba(255, 255, 255, 0.18);
+            padding: 4px 12px 4px 6px;
+            gap: 8px;
+            display: inline-flex;
+            align-items: center;
+            border-radius: 9999px;
+            transition: all 0.2s ease;
+        }
+
+        .navbar-user-badge:hover {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+
+        .navbar-user-badge .user-avatar-circle {
+            width: 26px;
+            height: 26px;
+            background: #2563EB;
+            color: #FFFFFF;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            font-weight: 800;
+            flex-shrink: 0;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+        }
+
+        .navbar-user-badge .user-nome-texto {
+            color: #F8FAFC;
+            font-weight: 700;
+            font-size: 13px;
+            white-space: nowrap;
+            margin-right: 6px;
+            margin-left: 2px;
+            max-width: 150px;
+        }
+
+        .navbar-user-badge .user-matricula-badge {
+            background: #FEF3C7;
+            color: #92400E;
+            font-size: 11px;
+            font-weight: 800;
+            border: 1px solid #F59E0B;
+            padding: 3px 8px;
+            border-radius: 6px;
+            flex-shrink: 0;
+            letter-spacing: 0.5px;
+            margin-left: 2px;
+        }
+
         /* Otimização Ergonômica quando a página está em visualização maximizada no PC (>= 1400px) */
         @media (min-width: 1400px) {
             .navbar-gestao {
@@ -178,12 +233,25 @@ $rotaAtual = '/' . trim($rotaAtual, '/');
             }
 
             .navbar-user-badge {
-                padding: 5px 12px !important;
+                padding: 5px 14px 5px 7px !important;
+                gap: 10px !important;
             }
 
-            .navbar-user-badge span.text-truncate {
-                max-width: 160px !important;
-                font-size: 13px !important;
+            .navbar-user-badge .user-avatar-circle {
+                width: 28px !important;
+                height: 28px !important;
+                font-size: 14px !important;
+            }
+
+            .navbar-user-badge .user-nome-texto {
+                max-width: 180px !important;
+                font-size: 13.5px !important;
+                margin-right: 8px !important;
+            }
+
+            .navbar-user-badge .user-matricula-badge {
+                padding: 4px 9px !important;
+                font-size: 11.5px !important;
             }
 
             .btn-nav-sair {
@@ -618,15 +686,15 @@ $rotaAtual = '/' . trim($rotaAtual, '/');
 
             <div class="vr bg-secondary mx-1" style="height: 22px; opacity: 0.35;"></div>
 
-            <!-- Crachá Desktop do Usuário -->
-            <div class="d-inline-flex align-items-center gap-1.5 px-2.5 py-1 rounded-pill flex-shrink-0 navbar-user-badge" style="background: rgba(255, 255, 255, 0.06); border: 1.5px solid rgba(255, 255, 255, 0.14);">
-                <div style="width: 24px; height: 24px; background: #3B82F6; color: #FFFFFF; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; flex-shrink: 0;">
+            <!-- Crachá Desktop do Usuário (Pílula com espaçamento amplo e sem sobreposição) -->
+            <div class="d-inline-flex align-items-center flex-shrink-0 navbar-user-badge" title="Usuário logado: <?= sanitize_html($nomeGestor) ?> (<?= sanitize_html($matriculaGestor) ?>)">
+                <div class="user-avatar-circle">
                     👤
                 </div>
-                <span class="text-truncate" style="max-width: 140px; color: #F1F5F9; font-weight: 700; font-size: 12.5px; white-space: nowrap;" title="<?= sanitize_html($nomeGestor) ?>">
+                <span class="text-truncate user-nome-texto">
                     <?= sanitize_html($nomeGestor) ?>
                 </span>
-                <span class="badge" style="background: #FEF3C7; color: #92400E; font-size: 10.5px; font-weight: 800; border: 1px solid #F59E0B; padding: 2px 6px; border-radius: 5px; flex-shrink: 0;">
+                <span class="badge user-matricula-badge">
                     <?= sanitize_html($matriculaGestor) ?>
                 </span>
             </div>
