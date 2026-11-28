@@ -745,7 +745,11 @@ document.getElementById('formColaborador').addEventListener('submit', async func
         window.location.reload();
     } catch (err) {
         console.error('Erro ao salvar colaborador:', err);
-        alerta.textContent = err.message || 'Erro de comunicação ao salvar colaborador. Verifique sua conexão e tente novamente.';
+        let msg = err.message || 'Erro de comunicação ao salvar colaborador. Verifique sua conexão e tente novamente.';
+        if (!navigator.onLine || err.name === 'TypeError' || msg.includes('Failed to fetch') || msg.includes('NetworkError') || msg.includes('Load failed')) {
+            msg = '📡 Conexão instável ou sem internet no momento. Seus dados continuam preenchidos no formulário! Aguarde o sinal restabelecer e clique em "Salvar Colaborador" novamente.';
+        }
+        alerta.textContent = msg;
         alerta.classList.remove('d-none');
         btnSubmit.disabled = false;
         btnSubmit.innerHTML = textoOriginal;
@@ -796,7 +800,11 @@ document.getElementById('formResetPin').addEventListener('submit', async functio
         window.location.reload();
     } catch (err) {
         console.error('Erro ao resetar PIN:', err);
-        alerta.textContent = err.message || 'Erro de comunicação ao resetar PIN. Tente novamente.';
+        let msg = err.message || 'Erro de comunicação ao resetar PIN. Tente novamente.';
+        if (!navigator.onLine || err.name === 'TypeError' || msg.includes('Failed to fetch') || msg.includes('NetworkError') || msg.includes('Load failed')) {
+            msg = '📡 Conexão instável ou sem internet. Aguarde o sinal restabelecer e clique em "Confirmar Reset" novamente.';
+        }
+        alerta.textContent = msg;
         alerta.classList.remove('d-none');
         btnSubmit.disabled = false;
         btnSubmit.innerHTML = textoOriginal;
