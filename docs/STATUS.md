@@ -1626,6 +1626,17 @@
         - Testes integrados de regressão (`tests/test_fase5.php`) com 35/35 sucessos.
         - Versão da aplicação incrementada para `v2.17` em `app/config/config.php` e `public/service-worker.js`.
 
+  - [x] **MANUT-123 (28/11/2026):** Ocultação da Vigência do Lote na Vitrine da Lojinha para Usuários Master.
+    - **Demanda do Usuário & Diagnóstico:**
+      - O subtítulo do banner principal de lote ativo na vitrine (`app/views/lojinha/vitrine.php`) exibia as datas de vigência (`Vigência: 01/01/2026 00:00 até 31/12/2099 23:59`).
+      - Para usuários Master (coordenadores e contas corporativas), os lotes possuem vigência técnica de longo prazo e a exibição desse intervalo representa ruído visual desnecessário.
+    - **Soluções Implementadas:**
+      - Em `app/views/lojinha/vitrine.php`: a linha de vigência (`.banner-subtitulo`) foi condicionada a `<?php if (empty($isMasterUsuario)): ?>`.
+      - Para usuários Master, o banner exibe exclusivamente a identificação do setor e o título do lote, proporcionando visual limpo e direto.
+    - **Testes & Versionamento:**
+      - Validação executada com sucesso nas baterias `tests/test_categorizacao_produtos.php` (28/28) e `tests/test_fase5.php` (35/35).
+      - Versão da aplicação mantida em `v2.17`.
+
 ---
 
 ## Próximo Passo

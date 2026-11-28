@@ -142,9 +142,11 @@ require __DIR__ . '/../layouts/lojinha_header.php';
             <h2 style="font-size: 26px; font-weight: 800; margin: 4px 0 2px 0;">
                 <?= sanitize_html($lote['titulo']) ?>
             </h2>
+            <?php if (empty($isMasterUsuario)): ?>
             <div class="banner-subtitulo" style="font-size: 16px; color: #94A3B8;">
                 Vigência: <?= date('d/m/Y H:i', strtotime($lote['data_inicio'])) ?> até <?= date('d/m/Y H:i', strtotime($lote['data_fim'])) ?>
             </div>
+            <?php endif; ?>
         </div>
 
         <?php if (empty($isMasterUsuario)): ?>
