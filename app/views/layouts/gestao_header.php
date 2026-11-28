@@ -81,19 +81,21 @@ $rotaAtual = '/' . trim($rotaAtual, '/');
             background-color: #0F172A;
             border-bottom: 1px solid rgba(255, 255, 255, 0.08);
             box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
-            padding: 8px 14px;
+            padding: 8px 16px;
+            min-height: 62px;
+            transition: all 0.2s ease;
         }
 
         .navbar-gestao .nav-link {
             color: #CBD5E1 !important;
             font-weight: 600;
-            font-size: 12.5px;
-            padding: 5px 10px;
+            font-size: 13px;
+            padding: 6px 11px;
             border-radius: 8px;
             white-space: nowrap;
             display: inline-flex;
             align-items: center;
-            gap: 5px;
+            gap: 6px;
             transition: all 0.15s ease;
             text-decoration: none;
             line-height: 1.4;
@@ -105,6 +107,7 @@ $rotaAtual = '/' . trim($rotaAtual, '/');
             color: #FFFFFF !important;
             background-color: rgba(255, 255, 255, 0.12);
             border-color: rgba(255, 255, 255, 0.45);
+            transform: translateY(-1px);
         }
 
         .navbar-gestao .nav-link.active {
@@ -112,6 +115,112 @@ $rotaAtual = '/' . trim($rotaAtual, '/');
             background-color: #2563EB;
             border-color: #60A5FA;
             box-shadow: 0 2px 8px rgba(37, 99, 235, 0.5);
+        }
+
+        /* Botões de atalhos rápidos da Gestão */
+        .btn-nav-atalho {
+            font-size: 12.5px;
+            font-weight: 700;
+            border-radius: 8px;
+            padding: 6px 11px;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: all 0.15s ease;
+            white-space: nowrap;
+        }
+
+        .btn-nav-atalho:hover {
+            transform: translateY(-1px);
+        }
+
+        /* Otimização Ergonômica quando a página está em visualização maximizada no PC (>= 1400px) */
+        @media (min-width: 1400px) {
+            .navbar-gestao {
+                padding: 10px 24px;
+                min-height: 68px;
+            }
+
+            .navbar-brand img {
+                height: 38px !important;
+            }
+
+            .navbar-brand .badge {
+                font-size: 11px !important;
+                padding: 4px 7px !important;
+            }
+
+            .navbar-gestao .nav-link {
+                font-size: 14px;
+                padding: 8px 14px;
+                border-radius: 9px;
+                gap: 7px;
+            }
+
+            .navbar-gestao .nav-link span:first-child {
+                font-size: 16px;
+            }
+
+            .btn-nav-atalho {
+                font-size: 13.5px;
+                padding: 8px 14px;
+                border-radius: 9px;
+                gap: 7px;
+            }
+
+            .btn-nav-atalho span:first-child,
+            .btn-nav-atalho svg {
+                font-size: 16px;
+                width: 16px;
+                height: 16px;
+            }
+
+            .navbar-user-badge {
+                padding: 5px 12px !important;
+            }
+
+            .navbar-user-badge span.text-truncate {
+                max-width: 160px !important;
+                font-size: 13px !important;
+            }
+
+            .btn-nav-sair {
+                padding: 7px 14px !important;
+                font-size: 13px !important;
+                border-radius: 8px !important;
+            }
+        }
+
+        /* Em telas ultrawide e monitores grandes maximizados (>= 1650px) */
+        @media (min-width: 1650px) {
+            .navbar-gestao {
+                padding: 12px 32px;
+                min-height: 72px;
+            }
+
+            .navbar-gestao .nav-link {
+                font-size: 14.5px;
+                padding: 9px 16px;
+                border-radius: 10px;
+                gap: 8px;
+            }
+
+            .btn-nav-atalho {
+                font-size: 14px;
+                padding: 9px 16px;
+                border-radius: 10px;
+                gap: 8px;
+            }
+
+            .navbar-gestao .navbar-nav {
+                gap: 8px !important;
+            }
+
+            .nav-atalhos-group {
+                gap: 10px !important;
+            }
         }
 
         .gestao-container {
@@ -431,21 +540,21 @@ $rotaAtual = '/' . trim($rotaAtual, '/');
 <body class="gestao-body">
 
 <!-- Barra de Navegação Superior da Gestão (Fixa no topo com Z-Index soberano) -->
-<nav class="navbar navbar-expand-xl navbar-dark navbar-gestao" style="position: sticky; top: 0; z-index: 1050; min-height: 60px; padding: 8px 14px;">
+<nav class="navbar navbar-expand-xl navbar-dark navbar-gestao" style="position: sticky; top: 0; z-index: 1050;">
     <div class="container-fluid px-0 d-flex align-items-center justify-content-between">
         
         <!-- LATERAL ESQUERDA: Logomarca Oficial Integrada ([R] + EPACK) + Versão -->
         <a class="navbar-brand d-flex align-items-center gap-2 m-0 text-white flex-shrink-0 me-3 me-xxl-4" href="<?= APP_URL ?>/gestao/dashboard">
             <!-- Emblema da Logomarca Oficial Integrada (Monograma R Dinâmico + EPACK) -->
-            <img src="<?= APP_URL ?>/assets/img/logo-repack.svg?v=<?= APP_VERSION ?>" alt="Logo Repack" height="34" style="flex-shrink: 0;">
+            <img src="<?= APP_URL ?>/assets/img/logo-repack.svg?v=<?= APP_VERSION ?>" alt="Logo Repack" height="34" style="flex-shrink: 0; transition: height 0.2s ease;">
             <span class="badge bg-secondary" style="font-size: 10px; font-weight: 700; opacity: 0.9;"><?= APP_VERSION ?></span>
             <span class="border-start ps-2 ms-1 text-white-50 fw-bold d-none d-xxl-inline" style="font-size: 13px; border-color: rgba(255, 255, 255, 0.2) !important;">Gestão</span>
         </a>
 
         <!-- DESKTOP (>= 1200px): Links Horizontais Centrais + Atalhos Rápidos + Usuário -->
-        <div class="d-none d-xl-flex align-items-center gap-2 flex-nowrap">
-            <!-- Módulos de Gestão Centrais -->
-            <ul class="navbar-nav d-flex flex-row align-items-center gap-1 mb-0">
+        <div class="d-none d-xl-flex align-items-center gap-2 gap-xxl-3 flex-nowrap flex-grow-1 justify-content-end">
+            <!-- Módulos de Gestão Centrais (Aproveitam o espaço em telas maximizadas) -->
+            <ul class="navbar-nav d-flex flex-row align-items-center gap-1 gap-xxl-2 mb-0">
                 <li class="nav-item">
                     <a class="nav-link <?= ($rotaAtual === '/gestao/dashboard' || $rotaAtual === '/gestao') ? 'active' : '' ?>" href="<?= APP_URL ?>/gestao/dashboard">
                         <span>📊</span><span>Dashboard</span>
@@ -484,19 +593,19 @@ $rotaAtual = '/' . trim($rotaAtual, '/');
             </ul>
 
             <!-- Atalhos Rápidos da Gestão no Desktop (Com respiro visual e espaçamento calibrado) -->
-            <div class="d-flex align-items-center gap-2 flex-shrink-0 ms-1">
-                <a href="<?= APP_URL ?>/gestao/colaboradores" class="btn btn-sm text-nowrap <?= strpos($rotaAtual, '/gestao/colaboradores') === 0 ? 'active' : '' ?>" style="<?= strpos($rotaAtual, '/gestao/colaboradores') === 0 ? 'background: #2563EB !important; color: #FFFFFF !important; border: 1.5px solid #60A5FA !important; box-shadow: 0 2px 8px rgba(37, 99, 235, 0.4);' : 'background: rgba(59, 130, 246, 0.15); color: #93C5FD; border: 1.5px solid rgba(59, 130, 246, 0.4);' ?> font-size: 12px; font-weight: 700; border-radius: 8px; padding: 5px 10px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: all 0.2s;" title="Gestão de Colaboradores e Reset de PIN">
-                    <span style="font-size: 13px;">👥</span>
+            <div class="d-flex align-items-center gap-2 nav-atalhos-group flex-shrink-0 ms-1">
+                <a href="<?= APP_URL ?>/gestao/colaboradores" class="btn-nav-atalho text-nowrap <?= strpos($rotaAtual, '/gestao/colaboradores') === 0 ? 'active' : '' ?>" style="<?= strpos($rotaAtual, '/gestao/colaboradores') === 0 ? 'background: #2563EB !important; color: #FFFFFF !important; border: 1.5px solid #60A5FA !important; box-shadow: 0 2px 8px rgba(37, 99, 235, 0.4);' : 'background: rgba(59, 130, 246, 0.15); color: #93C5FD; border: 1.5px solid rgba(59, 130, 246, 0.4);' ?>" title="Gestão de Colaboradores e Reset de PIN">
+                    <span>👥</span>
                     <span>Equipe</span>
                 </a>
 
-                <a href="<?= APP_URL ?>/lojinha" class="btn btn-sm text-nowrap" style="background: rgba(139, 92, 246, 0.15); color: #C4B5FD; border: 1.5px solid rgba(139, 92, 246, 0.4); font-size: 12px; font-weight: 700; border-radius: 8px; padding: 5px 10px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: all 0.2s;" title="Acessar Vitrine da Lojinha">
-                    <span style="font-size: 13px;">🛍️</span>
+                <a href="<?= APP_URL ?>/lojinha" class="btn-nav-atalho text-nowrap" style="background: rgba(139, 92, 246, 0.15); color: #C4B5FD; border: 1.5px solid rgba(139, 92, 246, 0.4);" title="Acessar Vitrine da Lojinha">
+                    <span>🛍️</span>
                     <span>Lojinha</span>
                 </a>
 
-                <a href="<?= APP_URL ?: '/' ?>" class="btn btn-sm text-nowrap" style="background: rgba(16, 185, 129, 0.15); color: #6EE7B7; border: 1.5px solid rgba(16, 185, 129, 0.45); font-size: 12px; font-weight: 700; border-radius: 8px; padding: 5px 10px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: all 0.2s;" title="Retornar à Bancada de Repack">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;">
+                <a href="<?= APP_URL ?: '/' ?>" class="btn-nav-atalho text-nowrap" style="background: rgba(16, 185, 129, 0.15); color: #6EE7B7; border: 1.5px solid rgba(16, 185, 129, 0.45);" title="Retornar à Bancada de Repack">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;">
                         <path d="M2 10h4v4H2z" fill="currentColor" fill-opacity="0.3"/>
                         <path d="M6 8h10a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H6"/>
                         <path d="M12 16v4a2 2 0 0 1-2 2H9a1 1 0 0 1-1-1v-5"/>
@@ -507,23 +616,23 @@ $rotaAtual = '/' . trim($rotaAtual, '/');
                 </a>
             </div>
 
-            <div class="vr bg-secondary mx-1" style="height: 20px; opacity: 0.3;"></div>
+            <div class="vr bg-secondary mx-1" style="height: 22px; opacity: 0.35;"></div>
 
             <!-- Crachá Desktop do Usuário -->
-            <div class="d-inline-flex align-items-center gap-1.5 px-2 py-1 rounded-pill flex-shrink-0" style="background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12);">
-                <div style="width: 22px; height: 22px; background: #3B82F6; color: #FFFFFF; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; flex-shrink: 0;">
+            <div class="d-inline-flex align-items-center gap-1.5 px-2.5 py-1 rounded-pill flex-shrink-0 navbar-user-badge" style="background: rgba(255, 255, 255, 0.06); border: 1.5px solid rgba(255, 255, 255, 0.14);">
+                <div style="width: 24px; height: 24px; background: #3B82F6; color: #FFFFFF; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; flex-shrink: 0;">
                     👤
                 </div>
-                <span class="text-truncate" style="max-width: 130px; color: #F1F5F9; font-weight: 700; font-size: 12px; white-space: nowrap;" title="<?= sanitize_html($nomeGestor) ?>">
+                <span class="text-truncate" style="max-width: 140px; color: #F1F5F9; font-weight: 700; font-size: 12.5px; white-space: nowrap;" title="<?= sanitize_html($nomeGestor) ?>">
                     <?= sanitize_html($nomeGestor) ?>
                 </span>
-                <span class="badge" style="background: #FEF3C7; color: #92400E; font-size: 10px; font-weight: 800; border: 1px solid #F59E0B; padding: 2px 5px; border-radius: 4px; flex-shrink: 0;">
+                <span class="badge" style="background: #FEF3C7; color: #92400E; font-size: 10.5px; font-weight: 800; border: 1px solid #F59E0B; padding: 2px 6px; border-radius: 5px; flex-shrink: 0;">
                     <?= sanitize_html($matriculaGestor) ?>
                 </span>
             </div>
 
             <!-- Botão Sair Desktop -->
-            <a href="<?= APP_URL ?>/gestao/logout" class="btn btn-sm btn-outline-danger fw-bold px-2 py-1 d-inline-flex align-items-center gap-1 flex-shrink-0" style="border-radius: 7px; font-size: 12px; border-color: rgba(239, 68, 68, 0.4); color: #FCA5A5; text-decoration: none;" title="Encerrar sessão administrativa">
+            <a href="<?= APP_URL ?>/gestao/logout" class="btn btn-sm btn-outline-danger fw-bold px-2.5 py-1 d-inline-flex align-items-center gap-1 flex-shrink-0 btn-nav-sair" style="border-radius: 8px; font-size: 12.5px; border-color: rgba(239, 68, 68, 0.45); color: #FCA5A5; text-decoration: none;" title="Encerrar sessão administrativa">
                 <span>Sair</span>
             </a>
         </div>

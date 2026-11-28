@@ -1563,6 +1563,26 @@
       - Baterias de regressão (`test_fase5.php` 35/35, `test_importacao_csv_contagem.php` 18/18 e `test_importacao_csv_bo.php` 23/23) aprovadas com 100% de sucesso.
       - Versão da aplicação incrementada para `v2.14` em `app/config/config.php` e `public/service-worker.js`.
 
+  - [x] **MANUT-120 (28/11/2026):** Otimização Ergonômica dos Botões de Navegação Superior da Gestão em Telas Maximizadas.
+    - **Demanda do Usuário & Diagnóstico:**
+      - Em monitores desktop com a janela maximizada (1080p, 1440p, ultrawide), os botões da barra superior de navegação da Gestão (`navbar-gestao`) pareciam miúdos (`font-size: 12.5px`, `padding: 5px 10px`), deixando um vácuo excessivo no meio da barra e concentrando os itens comprimidos no canto.
+    - **Solução Implementada (`app/views/layouts/gestao_header.php`):**
+      - **Escalabilidade Responsiva Progressiva via Media Queries:**
+        - **Desktop Padrão e Telas Maximizadas (`min-width: 1400px`):**
+          - Altura mínima da barra elevada para `68px` com padding generoso de `10px 24px`.
+          - Botões de navegação dos módulos centrais (`.nav-link`) expandidos para `font-size: 14px`, padding de `8px 14px`, cantos arredondados de `9px` e ícones ampliados para `16px`.
+          - Botões de atalhos rápidos (`.btn-nav-atalho`: Equipe, Lojinha, Repack) ampliados para `font-size: 13.5px`, padding de `8px 14px` e ícones de `16px`.
+          - Espaçamento horizontal (`gap-xxl-2` e `gap-xxl-3`) para permitir que os itens respirem e aproveitem com harmonia a largura disponível.
+          - Logomarca ampliada para `38px` de altura, crachá do usuário com maior largura visível e botão `Sair` com área de clique mais confortável.
+        - **Monitores Grandes e Ultrawide (`min-width: 1650px`):**
+          - Barra com `min-height: 72px` e padding de `12px 32px`.
+          - Botões ampliados para `font-size: 14.5px`, padding de `9px 16px` e gap de `8px` a `10px`.
+        - **Telas Intermediárias (1200px a 1399px):**
+          - Mantida densidade compacta balanceada (`13px`, padding `6px 11px`) para evitar quebra de linha.
+    - **Testes & Versionamento:**
+      - Suíte de 35 testes integrados aprovada com sucesso (`tests/test_fase5.php`).
+      - Versão da aplicação incrementada para `v2.15` em `app/config/config.php` e `public/service-worker.js`.
+
 ---
 
 ## Próximo Passo
