@@ -363,6 +363,17 @@ require __DIR__ . '/../layouts/lojinha_header.php';
                         <h3 class="card-produto-titulo" title="<?= sanitize_html($p['nome']) ?>">
                             <?= sanitize_html(mb_convert_case(mb_strtolower($p['nome'], 'UTF-8'), MB_CASE_TITLE, 'UTF-8')) ?>
                         </h3>
+
+                        <?php if (!empty($p['total_variacoes']) && (int)$p['total_variacoes'] > 0): ?>
+                            <div class="mt-2 mb-1">
+                                <span class="badge" style="background: #7C3AED; color: #FFFFFF; font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 6px;">
+                                    🎲 Sabores Sortidos
+                                </span>
+                                <div class="text-muted mt-1" style="font-size: 11.5px; line-height: 1.35; background: #F8FAFC; border: 1px dashed #CBD5E1; padding: 5px 8px; border-radius: 6px;">
+                                    Sabores enviados conforme a disponibilidade física na separação.
+                                </div>
+                            </div>
+                        <?php endif; ?>
                     </div>
 
                     <!-- Botão de Ação -->

@@ -367,6 +367,16 @@ require_once __DIR__ . '/../layouts/gestao_header.php';
                                             </td>
                                             <td>
                                                 <span class="fw-semibold text-dark"><?= sanitize_html($item['nome']) ?></span>
+                                                <?php if (!empty($item['skus_acumulados'])): ?>
+                                                    <div class="mt-1">
+                                                        <span class="badge" style="background: #7C3AED; color: #FFFFFF; font-size: 10px; font-weight: 700; padding: 2px 6px;">
+                                                            🎲 Sabores Sortidos
+                                                        </span>
+                                                        <div class="text-muted mt-0.5" style="font-size: 11px; line-height: 1.25;">
+                                                            <span class="fw-bold text-dark">Opções aceitas na bancada:</span> <?= sanitize_html(str_replace(';;;', ', ', $item['skus_acumulados'])) ?>
+                                                        </div>
+                                                    </div>
+                                                <?php endif; ?>
                                             </td>
                                             <td>
                                                 <span class="badge bg-light text-dark border"><?= sanitize_html($item['pacote_padrao']) ?></span>

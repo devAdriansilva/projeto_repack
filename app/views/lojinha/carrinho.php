@@ -106,6 +106,16 @@ $segundosRestantes = $isMasterUsuario ? 0 : (int)($resumo['segundos_restantes'] 
                                     <div class="text-muted" style="font-size: 13px;">
                                         Código: <strong><?= sanitize_html($item['produto_codigo']) ?></strong>
                                     </div>
+                                    <?php if (!empty($item['total_variacoes']) && (int)$item['total_variacoes'] > 0): ?>
+                                        <div class="mt-1">
+                                            <span class="badge" style="background: #7C3AED; color: #FFFFFF; font-size: 10.5px; font-weight: 700;">
+                                                🎲 Sabores Sortidos
+                                            </span>
+                                            <span class="small text-muted ms-1" style="font-size: 11px;">
+                                                (Enviados conforme disponibilidade na separação)
+                                            </span>
+                                        </div>
+                                    <?php endif; ?>
                                     <?php if (empty($isMasterUsuario)): ?>
                                         <!-- Contador Regressivo Individual por Item -->
                                         <div class="item-timer-box text-muted small mt-1 d-flex align-items-center gap-1" data-segundos="<?= (int)$item['segundos_restantes'] ?>">

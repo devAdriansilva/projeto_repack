@@ -1665,6 +1665,28 @@
       - Validação de sintaxe PHP e aprovação de 35/35 testes da Fase 5 e 28/28 testes de categorização de produtos.
       - Versão da aplicação incrementada para `v2.19` em `app/config/config.php` e `public/service-worker.js`.
 
+  - [x] **MANUT-126 (28/11/2026):** Arquitetura de Itens Mistos / Sortidos (Skol Beats e Caçulinha 200ml) com Agrupamento e Guia de Separação.
+    - **Demanda do Usuário & Diagnóstico:**
+      - Produtos com baixa volumetria unitária e alta variação de sabores (ex: Skol Beats 269ml em múltiplos sabores e Refrigerantes Caçulinha 200ml Guaraná/Pepsi/Soda/Sukita) geravam atrito na Lojinha (sabores esgotavam rapidamente) e lentidão na montagem física dos pedidos no galpão.
+      - A proposta aprovada foi consolidar essas famílias em itens mistos/sortidos: o comprador escolhe a quantidade do item geral e a separação seleciona os sabores conforme disponibilidade física.
+    - **Soluções Implementadas:**
+      - **Banco de Dados & Migrations (`database/migrations/014_produtos_sabores_mistos.sql`):**
+        - Criados produtos mestres consolidados: `MIX-REFRI-200` (Refrigerante 200ml Pet Sabores Sortidos) e `MIX-BEATS-269` (Skol Beats Lata 269ml Sabores Sortidos).
+        - Vinculados 6 sabores de Caçulinha 200ml e 10 sabores de Skol Beats aos respectivos pais via `produto_pai_id`.
+        - Consolidação atômica de saldos existentes para os produtos mestres e isolamento dos filhos da vitrine pública.
+      - **Modelos (`app/models/EstoqueLojinha.php` e `app/models/Pedido.php`):**
+        - `EstoqueLojinha::listarProdutosVitrine()`: acrescida a contagem `total_variacoes` e concatenação de nomes de SKUs acumulados.
+        - `Pedido::listarCarrinho()` e `Pedido::listarParaSeparacao()`: incorporada a relação de `skus_acumulados` e `total_variacoes`.
+      - **Interface da Vitrine & Carrinho (`app/views/lojinha/vitrine.php` e `carrinho.php`):**
+        - Produtos com variações recebem badge roxo destacado: `🎲 Sabores Sortidos`.
+        - Inserida nota transparente no card e carrinho: *"Sabores enviados conforme a disponibilidade física na separação."*
+      - **Guia do Separador na Lista de Separação (`app/views/gestao/separacao.php`):**
+        - No item do pedido, exibe o crachá de item sortido e a relação de opções aceitas na bancada (ex: Guaraná, Pepsi, Soda, Sukita).
+    - **Testes & Versionamento:**
+      - Nova suíte automatizada `tests/test_produtos_sabores_mistos.php` aprovada com 6/6 asserções (presença de mestres, contagem de filhos, exclusão dos filhos na vitrine e integridade de saldo).
+      - Bateria integrada de testes (`tests/test_fase5.php` 35/35 e `tests/test_categorizacao_produtos.php` 28/28) 100% aprovada.
+      - Versão da aplicação incrementada para `v2.20` em `app/config/config.php` e `public/service-worker.js`.
+
 ---
 
 ## Próximo Passo

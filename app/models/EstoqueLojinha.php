@@ -428,6 +428,8 @@ class EstoqueLojinha
         $stmt = $pdo->prepare("
             SELECT * FROM (
                 SELECT p.id AS produto_id, p.codigo, p.nome, p.foto_url, p.pacote_padrao,
+                       (SELECT COUNT(*) FROM produtos fil WHERE fil.produto_pai_id = p.id AND fil.deleted_at IS NULL) AS total_variacoes,
+                       (SELECT GROUP_CONCAT(fil.nome SEPARATOR ';;;') FROM produtos fil WHERE fil.produto_pai_id = p.id AND fil.deleted_at IS NULL) AS skus_acumulados_nomes,
                        COALESCE(el.quantidade_total, 0) AS quantidade_total,
                        COALESCE(el.quantidade_reservada_gestao, 0) AS quantidade_reservada_gestao,
                        COALESCE((

@@ -414,7 +414,8 @@ class Pedido
             SELECT ct.id AS carrinho_id, ct.lote_id, ct.usuario_id, ct.produto_id, ct.quantidade,
                    ct.expiracao_em, ct.session_token,
                    TIMESTAMPDIFF(SECOND, NOW(), ct.expiracao_em) AS segundos_restantes,
-                   p.codigo AS produto_codigo, p.nome AS produto_nome, p.foto_url, p.pacote_padrao
+                   p.codigo AS produto_codigo, p.nome AS produto_nome, p.foto_url, p.pacote_padrao,
+                   (SELECT COUNT(*) FROM produtos fil WHERE fil.produto_pai_id = p.id AND fil.deleted_at IS NULL) AS total_variacoes
             FROM carrinho_temporario ct
             INNER JOIN produtos p ON p.id = ct.produto_id
             WHERE ct.lote_id = :lote_id 
@@ -835,7 +836,10 @@ class Pedido
                 pr.codigo AS produto_codigo,
                 pr.nome AS produto_nome,
                 pr.pacote_padrao,
-                pr.foto_url
+                pr.foto_url,
+                (SELECT GROUP_CONCAT(CONCAT(fil.codigo, ' - ', fil.nome) SEPARATOR ';;;') 
+                 FROM produtos fil 
+                 WHERE fil.produto_pai_id = pr.id AND fil.deleted_at IS NULL) AS skus_acumulados
             FROM pedidos p
             INNER JOIN usuarios u ON u.id = p.usuario_id
             INNER JOIN pedido_itens pi ON pi.pedido_id = p.id
@@ -892,7 +896,8 @@ class Pedido
                 'nome' => $linha['produto_nome'],
                 'pacote_padrao' => $linha['pacote_padrao'],
                 'foto_url' => $linha['foto_url'],
-                'quantidade' => (int)$linha['item_quantidade']
+                'quantidade' => (int)$linha['item_quantidade'],
+                'skus_acumulados' => $linha['skus_acumulados'] ?? null
             ];
         }
 
