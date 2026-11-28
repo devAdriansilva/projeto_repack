@@ -6,28 +6,9 @@ declare(strict_types=1);
  * Baseado estritamente em docs/FSD.md (Seções 6.3, 9, 12.2 e 13.3) e docs/DESIGN.md
  */
 
-// Helper para categorização inteligente de bebidas
-function categorizarBebida(string $nome): string {
-    $n = mb_strtolower($nome, 'UTF-8');
-    if (preg_match('/cerveja|pilsen|malzbier|brahma|skol|antarctica|bohemia|corona|budweiser|spaten|stella|becks|chopp|ipa|lager|puro malte/i', $n)) {
-        return 'cervejas';
-    }
-    if (preg_match('/refrigerante|guaraná|guarana|cola|pepsi|sukita|soda|tônica|tonica|fanta|sprite/i', $n)) {
-        return 'refrigerantes';
-    }
-    if (preg_match('/água|agua|mineral/i', $n)) {
-        return 'aguas';
-    }
-    if (preg_match('/energético|energetico|monster|red bull|fusion|isotônico|isotonico|gatorade/i', $n)) {
-        return 'energeticos';
-    }
-    if (preg_match('/suco|néctar|nectar|chá|cha|del valle|matte/i', $n)) {
-        return 'sucos';
-    }
-    return 'outros';
-}
+$isMasterUsuario = $isMasterUsuario ?? (($usuario['tipo_acesso_lojinha'] ?? '') === 'master' || ($_SESSION['perfil'] ?? '') === 'gestao');
 
-// Associa a categoria a cada produto e conta totais
+// Associa a categoria a cada produto e conta totais via Produto::categorizarBebida
 $contagemCategorias = [
     'todos' => count($produtos),
     'cervejas' => 0,
@@ -39,7 +20,7 @@ $contagemCategorias = [
 ];
 
 foreach ($produtos as &$prod) {
-    $cat = categorizarBebida($prod['nome']);
+    $cat = Produto::categorizarBebida($prod['nome']);
     $prod['categoria'] = $cat;
     if (isset($contagemCategorias[$cat])) {
         $contagemCategorias[$cat]++;
@@ -166,6 +147,7 @@ require __DIR__ . '/../layouts/lojinha_header.php';
             </div>
         </div>
 
+        <?php if (empty($isMasterUsuario)): ?>
         <div class="d-flex align-items-center gap-3 flex-wrap">
             <div class="banner-cota">
                 Limite por pessoa: <strong><?= (int)$resumo['limite_lote'] ?> itens (1 pedido)</strong>
@@ -174,6 +156,7 @@ require __DIR__ . '/../layouts/lojinha_header.php';
                 Você ainda pode escolher: <strong id="cotaLimiteRestante" style="font-size: 24px; color: #FFFFFF; font-weight: 800;"><?= (int)$resumo['limite_restante'] ?></strong> itens
             </div>
         </div>
+        <?php endif; ?>
     </div>
 <?php endif; ?>
 
@@ -191,8 +174,8 @@ require __DIR__ . '/../layouts/lojinha_header.php';
     </div>
 <?php endif; ?>
 
-<!-- Alerta de Itens no Carrinho com Reserva Ativa -->
-<?php if ((int)$resumo['itens_carrinho'] > 0): ?>
+<!-- Alerta de Itens no Carrinho com Reserva Ativa (Apenas colaboradores comuns sujeitos a tempo de trava) -->
+<?php if ((int)$resumo['itens_carrinho'] > 0 && empty($isMasterUsuario)): ?>
     <div class="timer-trava-box d-flex justify-content-between align-items-center flex-wrap gap-2">
         <div class="d-flex align-items-center gap-2">
             <span style="font-size: 24px;">🛒</span>

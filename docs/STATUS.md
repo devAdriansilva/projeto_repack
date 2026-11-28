@@ -1583,6 +1583,28 @@
       - Suíte de 35 testes integrados aprovada com sucesso (`tests/test_fase5.php`).
       - Versão da aplicação incrementada para `v2.15` em `app/config/config.php` e `public/service-worker.js`.
 
+  - [x] **MANUT-121 (28/11/2026):** Categorização Inteligente de Bebidas (Antarctica) e Remoção de Avisos/Timers Desnecessários para Usuários Master.
+    - **Demanda do Usuário & Diagnóstico:**
+      1. Produtos não-alcoólicos da marca Antarctica (*Guaraná Antarctica 200ml*, *Tônica Antarctica 350ml*, *Soda Limonada Antarctica 200ml*) eram erroneamente classificados como Cervejas porque a palavra `antarctica` era avaliada na regra de cervejas antes da checagem de refrigerantes.
+      2. Usuários com perfil Master (coordenação e gestores) continuavam visualizando avisos redundantes e desnecessários na interface:
+         - No carrinho (`app/views/lojinha/carrinho.php`), era exibida a caixa amarela de contagem regressiva vazia (`--:--`) ou banner de expiração.
+         - Na vitrine (`app/views/lojinha/vitrine.php`), eram exibidos crachás de limites redundantes (`Limite por pessoa: 9999 itens (1 pedido)` e `Você ainda pode escolher: 9999 itens`) e o banner amarelo de reserva temporária de carrinho.
+    - **Soluções Implementadas:**
+      - **Taxonomia e Categorização Inteligente (`app/models/Produto.php`):**
+        - Criado método canônico `Produto::categorizarBebida(string $nome)`.
+        - Priorização estrita de termos específicos não-alcoólicos (`refrigerantes`, `energeticos`, `sucos`, `aguas`) antes de cervejas.
+        - Tratamento para termos compartilhados: a marca `antarctica` só pontua como cerveja se não contiver palavras como `guaraná`, `tonica`, `soda` ou `refrigerante`.
+        - Aplicação de delimitadores de palavra (`\b`) para evitar que `maguary` pontuasse acidentalmente como `água`.
+        - Atualizada a vitrine (`app/views/lojinha/vitrine.php`) para consumir a regra unificada do Model.
+      - **Higienização de Interface para Usuários Master:**
+        - Em `app/controllers/LojinhaController.php`: definição uniforme de `$isMasterUsuario`, preservando a isenção mesmo quando alternando a perspectiva visual para colaborador.
+        - Em `app/views/lojinha/carrinho.php`: remoção completa do container de cronômetro geral (`#caixaTimer`), temporizadores individuais por item e banners de expiração para usuários Master.
+        - Em `app/views/lojinha/vitrine.php`: ocultação dos crachás de limite 9999 e do banner de aviso temporário de reserva no carrinho quando logado com perfil Master.
+    - **Testes & Versionamento:**
+      - Nova suíte de testes `tests/test_categorizacao_produtos.php` criada com 28/28 casos aprovados (cobindo Guaraná, Tônica, Soda, Cervejas Antarctica, Energéticos, Águas, Sucos Maguary/Del Valle e Outros).
+      - Testes integrados de regressão (`tests/test_fase5.php` 35/35 e `tests/test_carrinho_master_sem_timer.php` 7/7) 100% aprovados.
+      - Versão da aplicação incrementada para `v2.16` em `app/config/config.php` e `public/service-worker.js`.
+
 ---
 
 ## Próximo Passo

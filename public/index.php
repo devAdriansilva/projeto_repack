@@ -228,6 +228,14 @@ switch ($route) {
         (new GestaoController())->colaboradores();
         break;
 
+    case '/gestao/colaboradores/salvar':
+        (new GestaoController())->salvarColaborador();
+        break;
+
+    case '/gestao/colaboradores/mover-setor':
+        (new GestaoController())->moverSetorEmLote();
+        break;
+
     case '/gestao/colaboradores/reset-pin':
         (new GestaoController())->resetPinColaborador();
         break;

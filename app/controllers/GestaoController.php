@@ -861,11 +861,116 @@ class GestaoController
     public function colaboradores(): void
     {
         $colaboradores = Usuario::listarColaboradoresParaGestao();
+        $todosSetores = Usuario::listarTodosSetores();
         $mensagemSucesso = $_SESSION['flash_sucesso'] ?? '';
         $mensagemErro = $_SESSION['flash_erro'] ?? '';
         unset($_SESSION['flash_sucesso'], $_SESSION['flash_erro']);
 
         require __DIR__ . '/../views/gestao/colaboradores.php';
+    }
+
+    /**
+     * Ação de Cadastro ou Edição de Colaborador pela Coordenação
+     */
+    public function salvarColaborador(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: ' . APP_URL . '/gestao/colaboradores');
+            exit;
+        }
+
+        if (!AuthController::validarCsrfToken($_POST['csrf_token'] ?? null)) {
+            $_SESSION['flash_erro'] = 'Sessão expirada ou requisição inválida. Tente novamente.';
+            header('Location: ' . APP_URL . '/gestao/colaboradores');
+            exit;
+        }
+
+        try {
+            $id = (int)($_POST['id'] ?? 0);
+            $dados = [
+                'id' => $id,
+                'matricula' => $_POST['matricula'] ?? '',
+                'nome' => $_POST['nome'] ?? '',
+                'setor' => $_POST['setor'] ?? '',
+                'perfil' => $_POST['perfil'] ?? 'colaborador',
+                'tipo_acesso_lojinha' => $_POST['tipo_acesso_lojinha'] ?? 'comum',
+                'ativo' => isset($_POST['ativo']) ? (int)$_POST['ativo'] : 1,
+                'pin' => $_POST['pin'] ?? '',
+                'senha' => $_POST['senha'] ?? ''
+            ];
+
+            // Se selecionou criar novo setor digitado
+            if ($dados['setor'] === '__novo__' && !empty($_POST['novo_setor_digitado'])) {
+                $dados['setor'] = trim((string)$_POST['novo_setor_digitado']);
+            }
+
+            $usuarioId = Usuario::salvar($dados);
+            $acao = $id > 0 ? "atualizado" : "cadastrado";
+            $nome = $dados['nome'];
+            $matricula = strtoupper(trim((string)$dados['matricula']));
+
+            LogSistema::registrar('INFO', "Colaborador {$nome} ({$matricula}) foi {$acao} com sucesso pela Gestão.", [
+                'usuario_id' => $usuarioId,
+                'gestor_id' => $_SESSION['usuario_id'] ?? null
+            ]);
+
+            $_SESSION['flash_sucesso'] = "Colaborador {$nome} ({$matricula}) {$acao} com sucesso!";
+        } catch (\Throwable $e) {
+            $_SESSION['flash_erro'] = 'Erro ao salvar colaborador: ' . $e->getMessage();
+        }
+
+        header('Location: ' . APP_URL . '/gestao/colaboradores');
+        exit;
+    }
+
+    /**
+     * Mover colaborador ou grupo de colaboradores de setor em lote
+     */
+    public function moverSetorEmLote(): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: ' . APP_URL . '/gestao/colaboradores');
+            exit;
+        }
+
+        if (!AuthController::validarCsrfToken($_POST['csrf_token'] ?? null)) {
+            $_SESSION['flash_erro'] = 'Sessão expirada ou requisição inválida. Tente novamente.';
+            header('Location: ' . APP_URL . '/gestao/colaboradores');
+            exit;
+        }
+
+        try {
+            $ids = $_POST['colaboradores_ids'] ?? [];
+            if (!is_array($ids)) {
+                $ids = explode(',', (string)$ids);
+            }
+
+            $novoSetor = trim((string)($_POST['novo_setor'] ?? ''));
+            if ($novoSetor === '__novo__' && !empty($_POST['novo_setor_digitado'])) {
+                $novoSetor = trim((string)$_POST['novo_setor_digitado']);
+            }
+
+            if (empty($ids) || $novoSetor === '') {
+                $_SESSION['flash_erro'] = 'Selecione ao menos um colaborador e informe o novo setor de destino.';
+                header('Location: ' . APP_URL . '/gestao/colaboradores');
+                exit;
+            }
+
+            $totalAfetados = Usuario::moverSetorEmLote($ids, $novoSetor);
+
+            LogSistema::registrar('INFO', "Transferência em lote de setor realizada: {$totalAfetados} colaboradores movidos para '{$novoSetor}'.", [
+                'colaboradores_ids' => $ids,
+                'novo_setor' => $novoSetor,
+                'gestor_id' => $_SESSION['usuario_id'] ?? null
+            ]);
+
+            $_SESSION['flash_sucesso'] = "{$totalAfetados} colaborador(es) transferido(s) com sucesso para o setor '{$novoSetor}'!";
+        } catch (\Throwable $e) {
+            $_SESSION['flash_erro'] = 'Erro ao transferir colaboradores de setor: ' . $e->getMessage();
+        }
+
+        header('Location: ' . APP_URL . '/gestao/colaboradores');
+        exit;
     }
 
     /**

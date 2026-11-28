@@ -325,4 +325,46 @@ class Produto
         ");
         return $stmt->execute(['id' => $id]);
     }
+
+    /**
+     * Categorização inteligente e determinística de produtos (bebidas)
+     * Baseado em docs/FSD.md e na taxonomia da Lojinha Virtual
+     *
+     * @param string $nome Nome completo ou descrição do produto
+     * @return string 'cervejas' | 'refrigerantes' | 'aguas' | 'energeticos' | 'sucos' | 'outros'
+     */
+    public static function categorizarBebida(string $nome): string
+    {
+        $n = mb_strtolower(trim($nome), 'UTF-8');
+
+        // 1. Refrigerantes e Bebidas Gaseificadas Não-Alcoólicas
+        // Avaliado prioritariamente para não confundir marcas compartilhadas (ex: Guaraná/Tônica/Soda Antarctica)
+        if (preg_match('/refrigerante|guaraná|guarana|soda|tônica|tonica|cola|pepsi|sukita|fanta|sprite|schweppes|h2oh|kuat|refri/i', $n)) {
+            return 'refrigerantes';
+        }
+
+        // 2. Energéticos e Isotônicos
+        if (preg_match('/energético|energetico|monster|red bull|fusion|isotônico|isotonico|gatorade|powerade/i', $n)) {
+            return 'energeticos';
+        }
+
+        // 3. Sucos, Néctares e Chás Prontos
+        if (preg_match('/suco|néctar|nectar|chá|cha|del valle|matte|leão|leao|maguary|tampico/i', $n)) {
+            return 'sucos';
+        }
+
+        // 4. Águas Minerais (com e sem gás, saborizadas)
+        if (preg_match('/\b(água|agua|aguas|águas|mineral|bonafont|minalba|pureza vital)\b/u', $n)) {
+            return 'aguas';
+        }
+
+        // 5. Cervejas e Chopps (Alcoólicos)
+        // Regra especial para Antarctica: só pontua como cerveja se não for guaraná/soda/tônica
+        if (preg_match('/cerveja|pilsen|malzbier|brahma|skol|bohemia|corona|budweiser|spaten|stella|becks|chopp|ipa|lager|puro malte|heineken|eisenbahn|amstel|imperio/i', $n)
+            || (preg_match('/antarctica/i', $n) && !preg_match('/guaraná|guarana|soda|tônica|tonica/i', $n))) {
+            return 'cervejas';
+        }
+
+        return 'outros';
+    }
 }

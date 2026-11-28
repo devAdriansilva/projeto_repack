@@ -14,7 +14,8 @@ $totalItensCarrinho = 0;
 foreach ($itensCarrinho as $item) {
     $totalItensCarrinho += (int)$item['quantidade'];
 }
-$segundosRestantes = (int)($resumo['segundos_restantes'] ?? 0);
+$isMasterUsuario = $isMasterUsuario ?? (($usuario['tipo_acesso_lojinha'] ?? '') === 'master' || ($_SESSION['perfil'] ?? '') === 'gestao');
+$segundosRestantes = $isMasterUsuario ? 0 : (int)($resumo['segundos_restantes'] ?? 0);
 ?>
 
 <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
@@ -58,8 +59,8 @@ $segundosRestantes = (int)($resumo['segundos_restantes'] ?? 0);
     </div>
 <?php else: ?>
 
-<?php if (empty($isMaster)): ?>
-    <!-- Caixa de Contagem Regressiva Geral da Reserva do Lote -->
+<?php if (empty($isMasterUsuario)): ?>
+    <!-- Caixa de Contagem Regressiva Geral da Reserva do Lote (Apenas Usuários Comuns) -->
     <div class="timer-trava-box" id="caixaTimer">
         <svg width="32" height="32" fill="currentColor" viewBox="0 0 24 24" style="flex-shrink: 0;">
             <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm4.2 14.2L11 13V7h1.5v5.2l4.5 2.7-.8 1.3z"/>
@@ -72,19 +73,6 @@ $segundosRestantes = (int)($resumo['segundos_restantes'] ?? 0);
             <span class="d-none d-md-inline text-muted" style="font-size: 14px; font-weight: normal; margin-left: 10px;">
                 (Ao expirar, os itens voltam automaticamente para a vitrine pública)
             </span>
-        </div>
-    </div>
-<?php else: ?>
-    <!-- Banner Informativo Exclusivo para Modo Master -->
-    <div class="p-3 mb-4 d-flex align-items-center gap-3 shadow-sm" style="background: linear-gradient(135deg, #EFF6FF, #DBEAFE); border: 2px solid #3B82F6; border-radius: 16px;">
-        <div style="width: 44px; height: 44px; background: #2563EB; color: #FFFFFF; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0;">
-            👑
-        </div>
-        <div>
-            <div class="fw-bold text-primary" style="font-size: 16px;">Acesso Master: Reserva Contínua</div>
-            <div class="small" style="color: #1E40AF; font-weight: 500;">
-                Sem contagem regressiva nem expiração automática. Os itens selecionados permanecem reservados no seu carrinho com total tranquilidade.
-            </div>
         </div>
     </div>
 <?php endif; ?>
@@ -118,7 +106,7 @@ $segundosRestantes = (int)($resumo['segundos_restantes'] ?? 0);
                                     <div class="text-muted" style="font-size: 13px;">
                                         Código: <strong><?= sanitize_html($item['produto_codigo']) ?></strong>
                                     </div>
-                                    <?php if (empty($isMaster)): ?>
+                                    <?php if (empty($isMasterUsuario)): ?>
                                         <!-- Contador Regressivo Individual por Item -->
                                         <div class="item-timer-box text-muted small mt-1 d-flex align-items-center gap-1" data-segundos="<?= (int)$item['segundos_restantes'] ?>">
                                             <span>⏳ Expira em:</span>
@@ -237,11 +225,15 @@ $segundosRestantes = (int)($resumo['segundos_restantes'] ?? 0);
 let segundosRestantesGeral = <?= $segundosRestantes ?>;
 
 function atualizarCronometroGeral() {
+    const display = document.getElementById('displayCronometro');
+    const caixa = document.getElementById('caixaTimer');
+    if (!display || !caixa) return;
+
     if (segundosRestantesGeral <= 0) {
-        document.getElementById('displayCronometro').innerText = '00:00 (Expirado)';
-        document.getElementById('caixaTimer').style.background = '#FEE2E2';
-        document.getElementById('caixaTimer').style.borderColor = '#EF4444';
-        document.getElementById('caixaTimer').style.color = '#B91C1C';
+        display.innerText = '00:00 (Expirado)';
+        caixa.style.background = '#FEE2E2';
+        caixa.style.borderColor = '#EF4444';
+        caixa.style.color = '#B91C1C';
         
         const btnFinalizar = document.getElementById('btnFinalizarPedido');
         if (btnFinalizar) {
@@ -257,10 +249,7 @@ function atualizarCronometroGeral() {
     const seg = segundosRestantesGeral % 60;
     const formatado = String(min).padStart(2, '0') + ':' + String(seg).padStart(2, '0');
 
-    const display = document.getElementById('displayCronometro');
-    if (display) {
-        display.innerText = formatado;
-    }
+    display.innerText = formatado;
 
     segundosRestantesGeral--;
     setTimeout(atualizarCronometroGeral, 1000);
@@ -292,7 +281,7 @@ function atualizarCronometrosIndividuais() {
     setTimeout(atualizarCronometrosIndividuais, 1000);
 }
 
-const IS_MASTER = <?= !empty($isMaster) ? 'true' : 'false' ?>;
+const IS_MASTER = <?= !empty($isMasterUsuario) ? 'true' : 'false' ?>;
 
 if (!IS_MASTER && segundosRestantesGeral > 0) {
     atualizarCronometroGeral();
