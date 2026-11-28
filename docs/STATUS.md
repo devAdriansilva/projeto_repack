@@ -1650,6 +1650,21 @@
       - Bateria completa de testes automatizados (`tests/test_fase5.php` 35/35 e `tests/test_gestao_colaboradores.php` 17/17) aprovada com 100% de sucesso.
       - Versão da aplicação incrementada para `v2.18` em `app/config/config.php` e `public/service-worker.js`.
 
+  - [x] **MANUT-125 (28/11/2026):** Campo de Busca em Tempo Real e Filtros Rápidos na Gestão de Estoque.
+    - **Demanda do Usuário & Diagnóstico:**
+      - Na aba de Gestão de Estoque (`app/views/gestao/estoque.php`), a tabela de saldos físicos listava todos os produtos sem uma ferramenta de pesquisa direta, exigindo rolagem manual para localizar produtos e executar ajustes de reserva ou baixa.
+    - **Soluções Implementadas:**
+      - **Interface da Barra de Pesquisa (`app/views/gestao/estoque.php`):**
+        - Inserido campo de busca com ícone `🔍`, placeholder informativo (*"Buscar por nome do produto ou SKU..."*), botão de atalho `✕` para limpar busca e badge dinâmico de contador (*"Exibindo X de Y produtos"*).
+        - Grupo de botões de filtros rápidos adicionado: `Todos`, `🟢 Com Saldo`, `🛡️ Com Reserva` e `⚪ Zerados`.
+      - **Mecanismo de Filtragem Instantânea (JS):**
+        - Adicionados atributos `data-termo`, `data-saldo`, `data-reserva` e `class="linha-estoque"` nas linhas da tabela de saldos.
+        - Criadas as funções `filtrarTabelaEstoque()`, `limparBuscaEstoque()` e `definirFiltroEstoque()` para filtragem imediata sem recarregar a página.
+        - Exibição de estado vazio amigável quando nenhum item atender ao termo pesquisado.
+    - **Testes & Versionamento:**
+      - Validação de sintaxe PHP e aprovação de 35/35 testes da Fase 5 e 28/28 testes de categorização de produtos.
+      - Versão da aplicação incrementada para `v2.19` em `app/config/config.php` e `public/service-worker.js`.
+
 ---
 
 ## Próximo Passo

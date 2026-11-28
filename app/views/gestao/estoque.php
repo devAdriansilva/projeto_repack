@@ -75,6 +75,48 @@ require __DIR__ . '/../layouts/gestao_header.php';
         <h2 class="headline-lg mb-0" style="font-size: 20px;">Visão Geral de Saldos Físicos</h2>
     </div>
 
+    <!-- Barra de Busca Instantânea e Filtros Rápidos de Estoque -->
+    <div class="row g-2 align-items-center justify-content-between mb-3 p-2 rounded" style="background: #F8FAFC; border: 1px solid var(--gestao-border);">
+        <div class="col-12 col-md-5">
+            <div class="input-group">
+                <span class="input-group-text bg-white border-end-0" style="border-color: var(--gestao-border); font-size: 15px;">🔍</span>
+                <input type="text" 
+                       id="buscaEstoque" 
+                       class="form-control border-start-0 ps-0" 
+                       placeholder="Buscar por nome do produto ou SKU..." 
+                       oninput="filtrarTabelaEstoque()"
+                       style="border-color: var(--gestao-border); font-size: 14.5px; background: #FFFFFF;">
+                <button type="button" 
+                        class="btn btn-outline-secondary border-start-0" 
+                        id="btnLimparBuscaEstoque" 
+                        onclick="limparBuscaEstoque()" 
+                        style="display: none; border-color: var(--gestao-border); background: #FFFFFF;"
+                        title="Limpar busca">
+                    ✕
+                </button>
+            </div>
+        </div>
+        <div class="col-12 col-md-7 d-flex flex-wrap justify-content-md-end align-items-center gap-2">
+            <span class="badge bg-white text-dark border px-2.5 py-2" style="font-size: 12.5px; font-weight: 600;">
+                Exibindo <strong id="contadorItensEstoque" class="text-primary"><?= count($estoqueGeral) ?></strong> de <?= count($estoqueGeral) ?> produtos
+            </span>
+            <div class="btn-group btn-group-sm" role="group">
+                <button type="button" class="btn btn-outline-secondary active btn-filtro-estoque" data-filtro="todos" onclick="definirFiltroEstoque('todos', this)">
+                    Todos
+                </button>
+                <button type="button" class="btn btn-outline-success btn-filtro-estoque" data-filtro="com_saldo" onclick="definirFiltroEstoque('com_saldo', this)">
+                    🟢 Com Saldo
+                </button>
+                <button type="button" class="btn btn-outline-warning btn-filtro-estoque" data-filtro="com_reserva" onclick="definirFiltroEstoque('com_reserva', this)">
+                    🛡️ Com Reserva
+                </button>
+                <button type="button" class="btn btn-outline-danger btn-filtro-estoque" data-filtro="zerados" onclick="definirFiltroEstoque('zerados', this)">
+                    ⚪ Zerados
+                </button>
+            </div>
+        </div>
+    </div>
+
     <div class="table-responsive">
         <table class="table-gestao">
             <thead>
@@ -95,8 +137,17 @@ require __DIR__ . '/../layouts/gestao_header.php';
                         </td>
                     </tr>
                 <?php else: ?>
+                    <tr id="linhaVaziaBuscaEstoque" style="display: none;">
+                        <td colspan="6" class="text-center py-4 text-muted">
+                            Nenhum produto encontrado com "<strong id="termoBuscadoEstoque"></strong>".
+                        </td>
+                    </tr>
                     <?php foreach ($estoqueGeral as $item): ?>
-                        <tr>
+                        <tr class="linha-estoque"
+                            data-termo="<?= strtolower(sanitize_html($item['nome'] . ' ' . $item['codigo'] . ' ' . ($item['skus_acumulados'] ?? ''))) ?>"
+                            data-saldo="<?= (int)$item['quantidade_total'] ?>"
+                            data-reserva="<?= (int)$item['quantidade_reservada_gestao'] ?>"
+                            data-disponivel="<?= (int)$item['saldo_disponivel'] ?>">
                             <td style="width: 85px;">
                                 <?php if (!empty($item['foto_url'])): ?>
                                     <img src="<?= APP_URL . sanitize_html($item['foto_url']) ?>" alt="Foto" style="width: 68px; height: 68px; object-fit: contain; border-radius: 10px; border: 2px solid var(--gestao-border); background: #FFFFFF; padding: 2px;">
@@ -542,6 +593,82 @@ const MAPA_SALDOS_ESTOQUE = {
         "<?= (int)$item['produto_id'] ?>": <?= (int)$item['quantidade_total'] ?>,
     <?php endforeach; ?>
 };
+
+// =========================================================================
+// FILTRO E BUSCA EM TEMPO REAL NA TABELA GERAL DE ESTOQUE
+// =========================================================================
+let filtroEstoqueAtivo = 'todos';
+
+function definirFiltroEstoque(filtro, btn) {
+    filtroEstoqueAtivo = filtro;
+    document.querySelectorAll('.btn-filtro-estoque').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    filtrarTabelaEstoque();
+}
+
+function limparBuscaEstoque() {
+    const input = document.getElementById('buscaEstoque');
+    if (input) {
+        input.value = '';
+        input.focus();
+    }
+    filtrarTabelaEstoque();
+}
+
+function filtrarTabelaEstoque() {
+    const input = document.getElementById('buscaEstoque');
+    const termo = (input ? input.value : '').trim().toLowerCase();
+    const btnLimpar = document.getElementById('btnLimparBuscaEstoque');
+    const linhas = document.querySelectorAll('.linha-estoque');
+    const linhaVazia = document.getElementById('linhaVaziaBuscaEstoque');
+    const termoBuscadoSpan = document.getElementById('termoBuscadoEstoque');
+    const contadorSpan = document.getElementById('contadorItensEstoque');
+
+    if (btnLimpar) {
+        btnLimpar.style.display = termo !== '' ? 'block' : 'none';
+    }
+
+    let visiveis = 0;
+
+    linhas.forEach(tr => {
+        const termoTr = tr.getAttribute('data-termo') || '';
+        const saldo = parseInt(tr.getAttribute('data-saldo'), 10) || 0;
+        const reserva = parseInt(tr.getAttribute('data-reserva'), 10) || 0;
+
+        let bateTexto = termo === '' || termoTr.includes(termo);
+        let bateFiltro = true;
+
+        if (filtroEstoqueAtivo === 'com_saldo') {
+            bateFiltro = saldo > 0;
+        } else if (filtroEstoqueAtivo === 'com_reserva') {
+            bateFiltro = reserva > 0;
+        } else if (filtroEstoqueAtivo === 'zerados') {
+            bateFiltro = saldo <= 0;
+        }
+
+        if (bateTexto && bateFiltro) {
+            tr.style.display = '';
+            visiveis++;
+        } else {
+            tr.style.display = 'none';
+        }
+    });
+
+    if (contadorSpan) {
+        contadorSpan.textContent = visiveis;
+    }
+
+    if (linhaVazia) {
+        if (visiveis === 0 && linhas.length > 0) {
+            linhaVazia.style.display = '';
+            if (termoBuscadoSpan) {
+                termoBuscadoSpan.textContent = termo !== '' ? termo : 'filtro selecionado';
+            }
+        } else {
+            linhaVazia.style.display = 'none';
+        }
+    }
+}
 
 // Sessão de Coleta em Memória: [ produto_id => { id, nome, codigo, saldo_sistema, total_coletado, parcelas: [] } ]
 let sessaoColeta = {};
