@@ -1605,6 +1605,27 @@
       - Testes integrados de regressão (`tests/test_fase5.php` 35/35 e `tests/test_carrinho_master_sem_timer.php` 7/7) 100% aprovados.
       - Versão da aplicação incrementada para `v2.16` em `app/config/config.php` e `public/service-worker.js`.
 
+  - [x] **MANUT-122 (28/11/2026):** Ferramentas de Gestão de Colaboradores: Cadastro de Novos Membros, Edição Cadastral e Transferência em Lote de Setores.
+    - **Demanda do Usuário & Diagnóstico:**
+      - A coordenação solicitou ferramentas completas de gestão na aba de colaboradores (`app/views/gestao/colaboradores.php`), incluindo a inclusão de novos colaboradores, edição das informações de cadastro (nome, matrícula, perfil, acesso à Lojinha e situação cadastral), ajuste flexível do setor e a possibilidade de mover colaborador ou grupo de colaboradores de setor simultaneamente (ações em lote).
+    - **Soluções Implementadas:**
+      - **Model `app/models/Usuario.php`:**
+        - Criado método `Usuario::listarTodosSetores()`: consolida a lista dinâmica de setores existentes no banco com a grade padrão corporativa, garantindo consistência em dropdowns.
+        - Criado método `Usuario::salvar(array $dados)`: gerencia criação e atualização com Prepared Statements nativos, validação obrigatória de campos, tratamento de maiúsculas na matrícula, validação rigorosa de unicidade de matrícula, definição opcional de PIN (4 dígitos) e senha web.
+        - Criado método `Usuario::moverSetorEmLote(array $ids, string $novoSetor)`: executa atualização atômica de setor para um conjunto de IDs com segurança contra injeção SQL.
+      - **Controller `app/controllers/GestaoController.php` & Rotas (`public/index.php`):**
+        - Criado método `salvarColaborador()` vinculado à rota POST `/gestao/colaboradores/salvar` com proteção CSRF e auditoria em `LogSistema`.
+        - Criado método `moverSetorEmLote()` vinculado à rota POST `/gestao/colaboradores/mover-setor` com proteção CSRF e registro de auditoria.
+      - **Interface Rica e Responsiva (`app/views/gestao/colaboradores.php`):**
+        - Botão destacado no cabeçalho: `[+ Novo Colaborador]` acionando modal limpo de cadastro.
+        - Barra de Ações em Lote flutuante: surge dinamicamente ao marcar checkboxes na tabela, exibindo contador de selecionados, seletor de setor de destino (com opção de cadastrar novo setor na hora), botão "Aplicar Mudança" e confirmação de segurança.
+        - Checkbox master no cabeçalho e checkboxes individuais por linha da tabela.
+        - Botão `✏️ Editar` em cada linha da tabela: carrega modal com todos os dados pré-preenchidos para alteração imediata de setor, nome, perfil ou status.
+      - **Testes & Versionamento:**
+        - Nova suíte automatizada `tests/test_gestao_colaboradores.php` criada com 17/17 testes aprovados (listagem de setores, criação, bloqueio de duplicatas, edição e transferência em lote).
+        - Testes integrados de regressão (`tests/test_fase5.php`) com 35/35 sucessos.
+        - Versão da aplicação incrementada para `v2.17` em `app/config/config.php` e `public/service-worker.js`.
+
 ---
 
 ## Próximo Passo
