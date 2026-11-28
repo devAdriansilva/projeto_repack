@@ -3,7 +3,7 @@
  * Baseado estritamente em docs/FSD.md e AGENTS.md
  */
 
-const CACHE_NAME = 'repack-pwa-v2.20';
+const CACHE_NAME = 'repack-pwa-v2.21';
 
 // Determina dinamicamente o caminho base a partir do escopo registrado do Repack
 const SCOPE_URL = new URL(self.registration.scope);
@@ -63,8 +63,14 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
     const url = new URL(event.request.url);
 
-    // Não intercepta chamadas de API ou requisições fora do escopo do Repack
-    if (url.pathname.includes('/api/') || !url.pathname.startsWith(BASE_PATH)) {
+    // 1. O Service Worker do Repack NUNCA intercepta requisições não-GET (POST, PUT, DELETE, etc.)
+    // Toda operação de escrita/submissão deve trafegar puramente pela rede sem qualquer interferência de cache ou fallback
+    if (event.request.method !== 'GET') {
+        return;
+    }
+
+    // 2. Não intercepta o módulo de Gestão (/gestao/), chamadas de API (/api/) ou requisições fora do escopo do Repack
+    if (url.pathname.includes('/gestao/') || url.pathname.includes('/api/') || !url.pathname.startsWith(BASE_PATH)) {
         return;
     }
 

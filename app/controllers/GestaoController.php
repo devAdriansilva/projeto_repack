@@ -874,13 +874,29 @@ class GestaoController
      */
     public function salvarColaborador(): void
     {
+        $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest')
+               || (isset($_SERVER['HTTP_ACCEPT']) && strpos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false);
+
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            if ($isAjax) {
+                http_response_code(405);
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['sucesso' => false, 'mensagem' => 'Método não permitido.']);
+                exit;
+            }
             header('Location: ' . APP_URL . '/gestao/colaboradores');
             exit;
         }
 
         if (!AuthController::validarCsrfToken($_POST['csrf_token'] ?? null)) {
-            $_SESSION['flash_erro'] = 'Sessão expirada ou requisição inválida. Tente novamente.';
+            $msgErro = 'Sessão expirada ou requisição inválida. Recarregue a página e tente novamente.';
+            if ($isAjax) {
+                http_response_code(403);
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['sucesso' => false, 'mensagem' => $msgErro]);
+                exit;
+            }
+            $_SESSION['flash_erro'] = $msgErro;
             header('Location: ' . APP_URL . '/gestao/colaboradores');
             exit;
         }
@@ -914,8 +930,26 @@ class GestaoController
                 'gestor_id' => $_SESSION['usuario_id'] ?? null
             ]);
 
-            $_SESSION['flash_sucesso'] = "Colaborador {$nome} ({$matricula}) {$acao} com sucesso!";
+            $msgSucesso = "Colaborador {$nome} ({$matricula}) {$acao} com sucesso!";
+            $_SESSION['flash_sucesso'] = $msgSucesso;
+
+            if ($isAjax) {
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode([
+                    'sucesso' => true,
+                    'status' => 'success',
+                    'mensagem' => $msgSucesso,
+                    'usuario_id' => $usuarioId
+                ]);
+                exit;
+            }
         } catch (\Throwable $e) {
+            if ($isAjax) {
+                http_response_code(400);
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['sucesso' => false, 'mensagem' => 'Erro ao salvar colaborador: ' . $e->getMessage()]);
+                exit;
+            }
             $_SESSION['flash_erro'] = 'Erro ao salvar colaborador: ' . $e->getMessage();
         }
 
@@ -978,13 +1012,29 @@ class GestaoController
      */
     public function resetPinColaborador(): void
     {
+        $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest')
+               || (isset($_SERVER['HTTP_ACCEPT']) && strpos($_SERVER['HTTP_ACCEPT'], 'application/json') !== false);
+
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            if ($isAjax) {
+                http_response_code(405);
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['sucesso' => false, 'mensagem' => 'Método não permitido.']);
+                exit;
+            }
             header('Location: ' . APP_URL . '/gestao/colaboradores');
             exit;
         }
 
         if (!AuthController::validarCsrfToken($_POST['csrf_token'] ?? null)) {
-            $_SESSION['flash_erro'] = 'Sessão expirada ou requisição inválida. Tente novamente.';
+            $msgErro = 'Sessão expirada ou requisição inválida. Recarregue a página e tente novamente.';
+            if ($isAjax) {
+                http_response_code(403);
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['sucesso' => false, 'mensagem' => $msgErro]);
+                exit;
+            }
+            $_SESSION['flash_erro'] = $msgErro;
             header('Location: ' . APP_URL . '/gestao/colaboradores');
             exit;
         }
@@ -993,7 +1043,14 @@ class GestaoController
         $usuario = Usuario::buscarPorId($usuarioId);
 
         if (!$usuario) {
-            $_SESSION['flash_erro'] = 'Colaborador não localizado.';
+            $msgErro = 'Colaborador não localizado.';
+            if ($isAjax) {
+                http_response_code(404);
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['sucesso' => false, 'mensagem' => $msgErro]);
+                exit;
+            }
+            $_SESSION['flash_erro'] = $msgErro;
             header('Location: ' . APP_URL . '/gestao/colaboradores');
             exit;
         }
@@ -1006,7 +1063,15 @@ class GestaoController
             'resetado_por' => $_SESSION['usuario_id'] ?? null
         ]);
 
-        $_SESSION['flash_sucesso'] = "PIN do colaborador {$usuario['nome']} resetado com sucesso! Ele cadastrará um novo PIN de 4 dígitos no próximo acesso à Lojinha.";
+        $msgSucesso = "PIN do colaborador {$usuario['nome']} resetado com sucesso! Ele cadastrará um novo PIN de 4 dígitos no próximo acesso à Lojinha.";
+        $_SESSION['flash_sucesso'] = $msgSucesso;
+
+        if ($isAjax) {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['sucesso' => true, 'status' => 'success', 'mensagem' => $msgSucesso]);
+            exit;
+        }
+
         header('Location: ' . APP_URL . '/gestao/colaboradores');
         exit;
     }

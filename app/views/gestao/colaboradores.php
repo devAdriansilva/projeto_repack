@@ -306,6 +306,7 @@ foreach ($colaboradores as $c) {
                 <input type="hidden" name="id" id="colab_id" value="0">
 
                 <div class="modal-body" style="padding: 24px;">
+                    <div id="alertaModalColab" class="alert alert-danger d-none mb-3 py-2 px-3 small" style="border-radius: 8px;"></div>
                     <div class="row g-3">
                         <!-- Matrícula -->
                         <div class="col-12 col-md-4">
@@ -445,6 +446,7 @@ foreach ($colaboradores as $c) {
                         Matrícula: <span class="fw-bold" id="resetModalMatricula" style="color: #2563EB; font-family: monospace;">-</span>
                     </div>
                 </div>
+                <div id="alertaModalResetPin" class="alert alert-danger d-none mb-3 py-2 px-3 small" style="border-radius: 8px;"></div>
                 <div class="alert alert-info py-2.5 px-3 small mb-0 d-flex align-items-start gap-2" style="background: #EFF6FF; border: 1px solid #BFDBFE; color: #1E40AF; border-radius: 10px;">
                     <span class="fs-5 lh-1">ℹ️</span>
                     <div>
@@ -453,7 +455,7 @@ foreach ($colaboradores as $c) {
                 </div>
             </div>
             <div class="modal-footer" style="border-top: 1px solid var(--gestao-border); padding: 16px 24px;">
-                <form method="POST" action="<?= APP_URL ?>/gestao/colaboradores/reset-pin" class="w-100 d-flex gap-2">
+                <form method="POST" action="<?= APP_URL ?>/gestao/colaboradores/reset-pin" id="formResetPin" class="w-100 d-flex gap-2">
                     <input type="hidden" name="csrf_token" value="<?= AuthController::gerarCsrfToken() ?>">
                     <input type="hidden" name="usuario_id" id="resetModalUsuarioId" value="0">
 
@@ -608,6 +610,14 @@ function toggleNovoSetorModal(valor) {
 }
 
 function abrirModalNovoColaborador() {
+    const alerta = document.getElementById('alertaModalColab');
+    if (alerta) alerta.classList.add('d-none');
+    const btnSubmit = document.querySelector('#formColaborador button[type="submit"]');
+    if (btnSubmit) {
+        btnSubmit.disabled = false;
+        btnSubmit.innerHTML = 'Salvar Colaborador';
+    }
+
     document.getElementById('colab_id').value = '0';
     document.getElementById('tituloModalColab').textContent = 'Novo Colaborador';
     document.getElementById('iconeModalColab').textContent = '👤';
@@ -626,6 +636,14 @@ function abrirModalNovoColaborador() {
 }
 
 function abrirModalEditarColaborador(dados) {
+    const alerta = document.getElementById('alertaModalColab');
+    if (alerta) alerta.classList.add('d-none');
+    const btnSubmit = document.querySelector('#formColaborador button[type="submit"]');
+    if (btnSubmit) {
+        btnSubmit.disabled = false;
+        btnSubmit.innerHTML = 'Salvar Colaborador';
+    }
+
     document.getElementById('colab_id').value = dados.id;
     document.getElementById('tituloModalColab').textContent = 'Editar Colaborador: ' + dados.nome;
     document.getElementById('iconeModalColab').textContent = '✏️';
@@ -664,6 +682,14 @@ function abrirModalEditarColaborador(dados) {
 // MODAL DE RESET DE PIN
 // ----------------------------------------------------------------------
 function abrirModalResetPin(id, nome, matricula) {
+    const alerta = document.getElementById('alertaModalResetPin');
+    if (alerta) alerta.classList.add('d-none');
+    const btnSubmit = document.querySelector('#formResetPin button[type="submit"]');
+    if (btnSubmit) {
+        btnSubmit.disabled = false;
+        btnSubmit.innerHTML = 'Confirmar Reset';
+    }
+
     document.getElementById('resetModalUsuarioId').value = id;
     document.getElementById('resetModalNome').textContent = nome;
     document.getElementById('resetModalMatricula').textContent = matricula;
@@ -671,6 +697,111 @@ function abrirModalResetPin(id, nome, matricula) {
     const modal = new bootstrap.Modal(document.getElementById('modalConfirmarResetPin'));
     modal.show();
 }
+
+// ----------------------------------------------------------------------
+// SUBMISSÃO ASSÍNCRONA E RESILIENTE (BLINDAGEM CONTRA FALHAS OFFLINE)
+// ----------------------------------------------------------------------
+document.getElementById('formColaborador').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const btnSubmit = this.querySelector('button[type="submit"]');
+    const textoOriginal = btnSubmit.innerHTML;
+    const alerta = document.getElementById('alertaModalColab');
+    alerta.classList.add('d-none');
+    alerta.textContent = '';
+
+    btnSubmit.disabled = true;
+    btnSubmit.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Salvando...';
+
+    try {
+        const formData = new FormData(this);
+        const resp = await fetch(this.action, {
+            method: 'POST',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json'
+            },
+            body: formData
+        });
+
+        const contentType = resp.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+            const data = await resp.json();
+            if (resp.ok && (data.sucesso || data.status === 'success')) {
+                btnSubmit.innerHTML = '✅ Salvo com Sucesso!';
+                setTimeout(() => {
+                    window.location.reload();
+                }, 350);
+                return;
+            } else {
+                throw new Error(data.mensagem || 'Falha ao salvar colaborador.');
+            }
+        }
+
+        if (resp.redirected) {
+            window.location.href = resp.url;
+            return;
+        }
+
+        window.location.reload();
+    } catch (err) {
+        console.error('Erro ao salvar colaborador:', err);
+        alerta.textContent = err.message || 'Erro de comunicação ao salvar colaborador. Verifique sua conexão e tente novamente.';
+        alerta.classList.remove('d-none');
+        btnSubmit.disabled = false;
+        btnSubmit.innerHTML = textoOriginal;
+    }
+});
+
+document.getElementById('formResetPin').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const btnSubmit = this.querySelector('button[type="submit"]');
+    const textoOriginal = btnSubmit.innerHTML;
+    const alerta = document.getElementById('alertaModalResetPin');
+    alerta.classList.add('d-none');
+    alerta.textContent = '';
+
+    btnSubmit.disabled = true;
+    btnSubmit.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Resetando...';
+
+    try {
+        const formData = new FormData(this);
+        const resp = await fetch(this.action, {
+            method: 'POST',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json'
+            },
+            body: formData
+        });
+
+        const contentType = resp.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+            const data = await resp.json();
+            if (resp.ok && (data.sucesso || data.status === 'success')) {
+                btnSubmit.innerHTML = '✅ PIN Resetado!';
+                setTimeout(() => {
+                    window.location.reload();
+                }, 350);
+                return;
+            } else {
+                throw new Error(data.mensagem || 'Falha ao resetar PIN.');
+            }
+        }
+
+        if (resp.redirected) {
+            window.location.href = resp.url;
+            return;
+        }
+
+        window.location.reload();
+    } catch (err) {
+        console.error('Erro ao resetar PIN:', err);
+        alerta.textContent = err.message || 'Erro de comunicação ao resetar PIN. Tente novamente.';
+        alerta.classList.remove('d-none');
+        btnSubmit.disabled = false;
+        btnSubmit.innerHTML = textoOriginal;
+    }
+});
 </script>
 
 <?php require_once __DIR__ . '/../layouts/gestao_footer.php'; ?>

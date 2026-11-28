@@ -45,3 +45,15 @@ Este documento é o arquivo vivo para catalogação de incidentes, falhas técni
 - **Causa-Raiz:** O controller `AuthController` possui o método guard `exigirGestao()`. Ao implementar o endpoint de substituição em `RelatorioController.php`, foi chamada a assinatura inexistente `AuthController::exigirAutenticacao()`.
 - **Solução Aplicada:** Corrigida a chamada em `RelatorioController.php` para `AuthController::exigirGestao()`, adicionada validação de token CSRF, e implementado o método estático `public static function exigirAutenticacao(): void { self::exigirGestao(); }` em `AuthController.php` como blindagem retrocompatível.
 - **Como Evitar:** Sempre conferir os métodos da classe `AuthController` ou criar aliases defensivos quando mais de um nome de método guard for comum entre desenvolvedores.
+
+### ERR-006: Interceptação Espúria de POST por Service Worker Concorrente da Raiz do Domínio em Hospedagem Compartilhada
+- **Data/Hora:** 2026-11-28 08:15
+- **Fase de Ocorrência:** Modo Manutenção (Gestão de Colaboradores em Dispositivos Móveis)
+- **Sintoma:** Ao tentar salvar a edição de colaborador na página de Gestão no celular, o navegador exibia uma tela preta contendo o JSON bruto `{"sucesso":false,"modo_offline":true,"mensagem":"Dispositivo sem conexão. Operação armazenada na fila local."}`.
+- **Causa-Raiz:** No servidor compartilhado Alwaysdata (`financas-facil-atelie.alwaysdata.net`), a aplicação vizinha instalada na raiz possui um Service Worker ativo (`CACHE_NAME = atelie-facil-beta-v1.1.2`) registrado com escopo abrangente `/`. Nos navegadores móveis onde ambas as aplicações já foram acessadas, o Service Worker concorrente da raiz interceptava todas as requisições não-GET da origem. Ao submeter o formulário POST via navegação tradicional no celular, a rotina de fetch do Service Worker externo falhava com erro de rede/stream e caía em seu `.catch()`, cuspindo o JSON de contingência offline na tela.
+- **Solução Aplicada:**
+  1. Sanitizador de Service Workers injetado nos layouts do Repack (`gestao_header.php`, `header.php`, `lojinha_header.php`), desregistrando automaticamente qualquer Service Worker da raiz `/` de terceiros que tentar controlar o Repack.
+  2. Blindagem em `public/service-worker.js` para nunca interceptar requisições não-GET e nunca processar rotas `/gestao/` ou `/api/`.
+  3. Conversão da submissão dos modais da Gestão (`#formColaborador` e `#formResetPin`) para envio assíncrono (Fetch/AJAX) com `X-Requested-With: XMLHttpRequest` e `Accept: application/json`, exibição de spinner no botão, recarregamento automático no sucesso e alerta legível de erro no próprio modal sem tela preta.
+  4. Suporte dual no backend (`GestaoController::salvarColaborador` e `resetPinColaborador`) respondendo tanto JSON quanto redirecionamento tradicional.
+- **Como Evitar:** Em servidores compartilhados ou subpastas de um mesmo domínio, sempre sanitizar registros concorrentes de Service Workers e implementar envio assíncrono controlado com feedback na interface para formulários administrativos.

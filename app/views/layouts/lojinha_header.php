@@ -24,6 +24,23 @@ $itensCarrinhoCount = $resumo['itens_carrinho'] ?? 0;
     <link rel="apple-touch-icon" sizes="180x180" href="<?= APP_URL ?>/assets/img/apple-touch-icon.png?v=<?= APP_VERSION ?>">
     <link rel="shortcut icon" href="<?= APP_URL ?>/assets/img/favicon.png?v=<?= APP_VERSION ?>">
     <link rel="manifest" href="<?= APP_URL ?>/manifest.json?v=<?= APP_VERSION ?>">
+    <script>
+    // Neutralização preventiva de Service Workers alienígenas da raiz do domínio (Alwaysdata / Hospedagens Compartilhadas)
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations().then(function(registrations) {
+            registrations.forEach(function(reg) {
+                try {
+                    var scopeUrl = new URL(reg.scope);
+                    var basePath = '<?= APP_URL ?>';
+                    if (basePath !== '' && scopeUrl.pathname === '/') {
+                        console.warn('[Repack] Desregistrando Service Worker alienígena da raiz:', reg.scope);
+                        reg.unregister();
+                    }
+                } catch (e) {}
+            });
+        });
+    }
+    </script>
     
     <link rel="stylesheet" href="<?= APP_URL ?>/assets/css/bootstrap.min.css">
     <link rel="stylesheet" href="<?= APP_URL ?>/assets/css/urna.css">

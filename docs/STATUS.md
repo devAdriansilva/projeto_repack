@@ -1687,6 +1687,32 @@
       - Bateria integrada de testes (`tests/test_fase5.php` 35/35 e `tests/test_categorizacao_produtos.php` 28/28) 100% aprovada.
       - Versão da aplicação incrementada para `v2.20` em `app/config/config.php` e `public/service-worker.js`.
 
+  - [x] **MANUT-127 (28/11/2026):** Resolução de Erro de Submissão na Edição de Colaboradores e Neutralização de Service Worker Concorrente em Hospedagem Compartilhada.
+    - **Demanda do Usuário & Diagnóstico da Falha:**
+      - O usuário relatou que ao editar e salvar as informações do perfil de um colaborador na Gestão via celular, o navegador abria uma tela preta contendo o JSON bruto:
+        `{"sucesso":false,"modo_offline":true,"mensagem":"Dispositivo sem conexão. Operação armazenada na fila local."}`.
+      - **Causa Raiz Identificada:**
+        1. A conta Alwaysdata (`financas-facil-atelie.alwaysdata.net`) hospeda a aplicação do Repack na subpasta `/repack` e possui outra aplicação na raiz (`/`) com Service Worker ativo (`atelie-facil-beta-v1.1.2`).
+        2. No navegador móvel, o Service Worker da raiz interceptava todas as requisições com método diferente de GET na origem inteira. Ao submeter o formulário de colaborador via POST tradicional de navegação, a execução do fetch pelo Service Worker externo falhava em dispositivos móveis e caía no `.catch()`, gerando a resposta JSON de contingência offline.
+        3. O `public/service-worker.js` do próprio Repack não possuía guarda explícita ignorando métodos não-GET e a rota `/gestao/`.
+    - **Soluções Implementadas:**
+      - **Sanitizador Automático de Service Workers Alienígenas:**
+        - Injetado script preventivo em `app/views/layouts/gestao_header.php`, `header.php` e `lojinha_header.php` que varre `navigator.serviceWorker.getRegistrations()` e desregistra imediatamente qualquer Service Worker ativo registrado com escopo na raiz `/` que não pertença ao Repack.
+      - **Blindagem no Service Worker do Repack (`public/service-worker.js`):**
+        - Adicionada regra mandatória: o Service Worker ignora e jamais intercepta qualquer requisição cujo método não seja estritamente `GET` (`event.request.method !== 'GET'`), liberando tráfego direto pela rede.
+        - Blindagem explícita ignorando páginas do módulo administrativo `/gestao/` e rotas `/api/`.
+        - Cache atualizado para `repack-pwa-v2.21`.
+      - **Submissão Assíncrona e Resiliente nos Modais da Gestão (`app/views/gestao/colaboradores.php`):**
+        - O formulário `#formColaborador` e `#formResetPin` foram convertidos para envio assíncrono via `fetch()` com cabeçalhos `X-Requested-With: XMLHttpRequest` e `Accept: application/json`.
+        - Adicionado spinner no botão durante o salvamento (`Salvando...`), prevenindo cliques duplicados.
+        - Container de alerta `#alertaModalColab` inserido no topo do modal para exibir falhas pontuais sem fechar o modal nem exibir tela preta.
+        - Recarregamento suave automático ao receber confirmação de sucesso.
+      - **Suporte Dual no Controller (`app/controllers/GestaoController.php`):**
+        - Os métodos `salvarColaborador()` e `resetPinColaborador()` agora detectam requisições AJAX e respondem payloads JSON semânticos com status HTTP apropriados (`200 OK`, `400 Bad Request`, `403 Forbidden`).
+    - **Testes & Versionamento:**
+      - Baterias de testes automatizados (`tests/test_gestao_colaboradores.php` 17/17, `tests/test_fase5.php` 35/35 e `tests/test_produtos_sabores_mistos.php` 6/6) 100% aprovadas.
+      - Versão da aplicação incrementada para `v2.21` em `app/config/config.php` e `public/service-worker.js`.
+
 ---
 
 ## Próximo Passo
