@@ -187,6 +187,10 @@ switch ($route) {
         (new GestaoController())->importarCsvContagem();
         break;
 
+    case '/gestao/estoque/exportar-csv':
+        (new GestaoController())->exportarEstoqueCsv();
+        break;
+
     // Correção de B.O.
     case '/gestao/bo':
     case '/gestao/correcao_bo':

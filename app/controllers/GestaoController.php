@@ -1165,4 +1165,30 @@ class GestaoController
         header('Location: ' . APP_URL . '/gestao/estoque');
         exit;
     }
+
+    /**
+     * Exporta a posição atual do estoque da Lojinha em arquivo CSV (compatível com Excel)
+     */
+    public function exportarEstoqueCsv(): void
+    {
+        $gestorId = (int)($_SESSION['usuario_id'] ?? 0);
+        $estoqueGeral = EstoqueLojinha::listarVisaoGeral();
+        $conteudoCsv = EstoqueLojinha::gerarConteudoCsvEstoque($estoqueGeral);
+
+        $nomeArquivo = 'estoque_lojinha_' . date('Ymd_His') . '.csv';
+
+        LogSistema::registrar('INFO', "Exportação CSV do estoque da Lojinha gerada: {$nomeArquivo} (" . count($estoqueGeral) . " itens)", [
+            'arquivo' => $nomeArquivo,
+            'total_itens' => count($estoqueGeral),
+            'gestor_id' => $gestorId
+        ]);
+
+        header('Content-Type: text/csv; charset=UTF-8');
+        header('Content-Disposition: attachment; filename="' . $nomeArquivo . '"');
+        header('Pragma: no-cache');
+        header('Expires: 0');
+
+        echo $conteudoCsv;
+        exit;
+    }
 }

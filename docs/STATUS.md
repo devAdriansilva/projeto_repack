@@ -1713,6 +1713,24 @@
       - Baterias de testes automatizados (`tests/test_gestao_colaboradores.php` 17/17, `tests/test_fase5.php` 35/35 e `tests/test_produtos_sabores_mistos.php` 6/6) 100% aprovadas.
       - Versão da aplicação incrementada para `v2.21` em `app/config/config.php` e `public/service-worker.js`.
 
+  - [x] **MANUT-128 (04/12/2026):** Exportação em Arquivo CSV do Estoque Consolidado da Lojinha.
+    - **Demanda do Usuário & Diagnóstico:**
+      - A gestão solicitou uma opção direta na aba de Gestão de Estoque da Lojinha para gerar e baixar a posição atual do estoque em formato CSV para conferência em planilhas e compartilhamento gerencial.
+    - **Soluções Implementadas:**
+      - **Model (`app/models/EstoqueLojinha.php`):**
+        - Criado o método estático `EstoqueLojinha::gerarConteudoCsvEstoque(?array $estoqueGeral = null): string`.
+        - Geração em memória compatível com Microsoft Excel (BOM UTF-8 `\xEF\xBB\xBF` e separador `;`), contendo 8 colunas: `SKU`, `Produto`, `Categoria`, `Embalagem Padrão`, `Saldo Físico Total`, `Reserva Gestão (Oculta)`, `Disponível para Venda` e `SKUs Agrupados (Sortidos)`.
+        - Integração direta com `Produto::categorizarBebida()` para exibição legível da categoria e sanitização preventiva contra CSV Formula Injection (`=`, `+`, `-`, `@`).
+      - **Controller & Roteamento (`app/controllers/GestaoController.php` e `public/index.php`):**
+        - Criada a rota protegida `GET /gestao/estoque/exportar-csv` vinculada a `GestaoController::exportarEstoqueCsv()`, sob proteção do middleware `AuthController::exigirGestao()`.
+        - Download direto com nome dinâmico (`estoque_lojinha_YYYYMMDD_HHMMSS.csv`) e registro da ação em `LogSistema`.
+      - **Interface (`app/views/gestao/estoque.php`):**
+        - Adicionado botão de acesso rápido `📤 Exportar Estoque (CSV)` no cabeçalho da página de Gestão de Estoque.
+    - **Testes & Versionamento:**
+      - Nova suíte automatizada `tests/test_exportar_estoque_csv.php` criada com 15/15 asserções aprovadas (BOM UTF-8, colunas, categorias, saldos, itens sortidos, proteção contra Formula Injection, rota e botão na view).
+      - Bateria integrada `tests/test_fase5.php` aprovada com 35/35 sucessos.
+      - Versão da aplicação incrementada para `v2.22` em `app/config/config.php` e `public/service-worker.js`.
+
 ---
 
 ## Próximo Passo

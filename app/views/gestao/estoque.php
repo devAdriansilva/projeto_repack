@@ -25,6 +25,9 @@ require __DIR__ . '/../layouts/gestao_header.php';
         <p class="body-md text-muted mb-0">Controle de saldos físicos recebidos do repack, balanços de inventário e reservas ocultas.</p>
     </div>
     <div class="d-flex align-items-center gap-2 flex-wrap">
+        <a href="<?= APP_URL ?>/gestao/estoque/exportar-csv" class="btn btn-outline-secondary" style="font-weight: 700; border-radius: 12px; padding: 10px 18px;" title="Baixar planilha CSV com o saldo atual do estoque da lojinha">
+            📤 Exportar Estoque (CSV)
+        </a>
         <button type="button" class="btn btn-outline-primary" style="font-weight: 700; border-radius: 12px; padding: 10px 18px;" onclick="abrirModalImportacaoContagemCsv()">
             📦 Importar Contagem (CSV)
         </button>

@@ -1061,4 +1061,88 @@ class EstoqueLojinha
             throw $e;
         }
     }
+
+    /**
+     * Gera o conteúdo CSV formatado para Microsoft Excel (UTF-8 com BOM, delimitador ';')
+     * contendo a posição atual do estoque consolidado da Lojinha.
+     *
+     * @param array|null $estoqueGeral Lista opcional de itens (se null, consulta listarVisaoGeral)
+     * @return string Conteúdo CSV pronto para download
+     */
+    public static function gerarConteudoCsvEstoque(?array $estoqueGeral = null): string
+    {
+        if (!class_exists('Produto')) {
+            require_once __DIR__ . '/Produto.php';
+        }
+
+        if ($estoqueGeral === null) {
+            $estoqueGeral = self::listarVisaoGeral();
+        }
+
+        $mapaCategorias = [
+            'cervejas'      => 'Cervejas',
+            'refrigerantes' => 'Refrigerantes',
+            'aguas'         => 'Águas',
+            'energeticos'   => 'Energéticos',
+            'sucos'         => 'Sucos e Chás',
+            'outros'        => 'Outros',
+        ];
+
+        $sanitizarCelula = static function (string $valor): string {
+            $valor = str_replace(["\r\n", "\r", "\n"], ' ', trim($valor));
+            if ($valor !== '' && in_array($valor[0], ['=', '+', '-', '@'], true)) {
+                return "'" . $valor;
+            }
+            return $valor;
+        };
+
+        $stream = fopen('php://temp', 'r+');
+        // BOM UTF-8 para abertura imediata com acentuação correta no Microsoft Excel
+        fwrite($stream, "\xEF\xBB\xBF");
+
+        fputcsv($stream, [
+            'SKU',
+            'Produto',
+            'Categoria',
+            'Embalagem Padrão',
+            'Saldo Físico Total',
+            'Reserva Gestão (Oculta)',
+            'Disponível para Venda',
+            'SKUs Agrupados (Sortidos)'
+        ], ';', '"', '\\');
+
+        foreach ($estoqueGeral as $item) {
+            $nomeProduto = (string)($item['nome'] ?? '');
+            $slugCat = Produto::categorizarBebida($nomeProduto);
+            $categoriaLabel = $mapaCategorias[$slugCat] ?? 'Outros';
+
+            $skusAcumulados = '';
+            if (!empty($item['skus_acumulados'])) {
+                $skusAcumulados = str_replace(';;;', ' | ', (string)$item['skus_acumulados']);
+            }
+
+            $total = (int)($item['quantidade_total'] ?? 0);
+            $reserva = (int)($item['quantidade_reservada_gestao'] ?? 0);
+            $disponivel = isset($item['saldo_disponivel'])
+                ? (int)$item['saldo_disponivel']
+                : max(0, $total - $reserva);
+
+            fputcsv($stream, [
+                $sanitizarCelula((string)($item['codigo'] ?? '')),
+                $sanitizarCelula($nomeProduto),
+                $categoriaLabel,
+                $sanitizarCelula((string)($item['pacote_padrao'] ?? 'Unidade')),
+                $total,
+                $reserva,
+                $disponivel,
+                $sanitizarCelula($skusAcumulados)
+            ], ';', '"', '\\');
+        }
+
+        rewind($stream);
+        $csv = (string)stream_get_contents($stream);
+        fclose($stream);
+
+        return $csv;
+    }
 }
