@@ -1731,6 +1731,24 @@
       - Bateria integrada `tests/test_fase5.php` aprovada com 35/35 sucessos.
       - Versão da aplicação incrementada para `v2.22` em `app/config/config.php` e `public/service-worker.js`.
 
+  - [x] **MANUT-129 (14/12/2026):** Exportação do Relatório de Produtividade em `.xlsx` (Guia Única Padrão Microsoft Forms).
+    - **Demanda do Usuário & Diagnóstico:**
+      - A gestão solicitou a exportação dos apontamentos individuais de produtividade do Repack em arquivo `.xlsx` de guia única (`Sheet1`) idêntico ao arquivo nativo gerado pelo Microsoft Forms legado, mantendo zero dependências externas em PHP puro e respeitando os filtros de período e horários salvos no banco.
+    - **Soluções Implementadas:**
+      - **Exportador OOXML Puro (`app/helpers/FormsXlsxExporter.php`):**
+        - Criada classe auxiliar sem dependências externas (zero Composer/PhpSpreadsheet), utilizando `ZipArchive` como motor primário com fallback PKZIP 2.0 nativo em memória (`gzdeflate` + `crc32`).
+        - Gera guia única `Sheet1` sem fórmulas, gráficos ou resumo, largura fixa `20` nas colunas `A..M`, e Tabela Oficial `Table1` (`TableStyleMedium2` + `autoFilter`) no intervalo `A1:M{N+1}` (com proteção `A1:M2` para períodos vazios).
+        - Implementa a ordem exata das 13 colunas do Microsoft Forms: `ID` (sequencial `1..N`), `Hora de início` (`created_at` em serial decimal `m/d/yy h:mm:ss`), `Hora de conclusão` (`updated_at` em serial decimal `m/d/yy h:mm:ss`), `Email` (`"anonymous"`), `Nome` (vazia), `Hora da última modificação` (vazia), `Data` (`DATE(data_hora_inicio)` com horário zerado em serial inteiro `m/d/yyyy`), `Nome ` (com espaço preservado via `xml:space="preserve"` e nome literal de `usuarios.nome`), `Código do produto`, `Quantidade` (inteiro), `origem` (`$row['origem'] ?? 'Picking'`), `Hora inicial` (`HH:MM`) e `Hora final` (`HH:MM`).
+      - **Model (`app/models/ApontamentoProdutividade.php`):**
+        - Criado método `ApontamentoProdutividade::listarParaExportacaoForms(?string $dataInicio, ?string $dataFim): array` com Prepared Statements nativos, `WHERE ap.deleted_at IS NULL`, filtro em `ap.data_hora_inicio` cobrindo o dia inteiro (`00:00:00` a `23:59:59`) e ordenação cronológica ascendente sem `LIMIT`.
+      - **Controller, Rota & Interface (`app/controllers/RelatorioController.php`, `public/index.php` e `app/views/gestao/relatorios.php`):**
+        - Registrada rota protegida `GET /gestao/relatorios/exportar-produtividade-xlsx` vinculada a `RelatorioController::exportarProdutividadeXlsx()` (sob `AuthController::exigirGestao()`), com auditoria em `LogSistema`.
+        - Atualizado o menu superior de exportação (`📥 Exportar` -> `📊 Produtividade — Padrão Forms (.xlsx)`) e adicionado botão de acesso direto no card de Produtividade preservando os filtros de período e as exportações CSV existentes.
+    - **Testes & Versionamento:**
+      - Nova suíte automatizada `tests/test_exportar_produtividade_xlsx.php` criada com 44/44 asserções aprovadas (incluindo validação independente do pacote ZIP via `.NET System.IO.Compression.ZipFile`).
+      - Bateria integrada `tests/test_fase5.php` aprovada com 35/35 sucessos (zero regressões).
+      - Versão da aplicação incrementada para `v2.23` em `app/config/config.php` e `public/service-worker.js`.
+
 ---
 
 ## Próximo Passo

@@ -114,7 +114,10 @@ projeto_repack/
 │   │   ├── OperadorController.php # Home da Urna e API de listagem de operadores
 │   │   ├── LojinhaController.php # Vitrine, carrinho temporário e checkout atômico
 │   │   ├── GestaoController.php  # Dashboard, lotes, estoque/reservas, correções e produtos
-│   │   └── RelatorioController.php # Lista de separação física, extratos e relatórios CSV
+│   │   └── RelatorioController.php # Lista de separação física, extratos, CSV e XLSX (Forms)
+│   │
+│   ├── helpers/
+│   │   └── FormsXlsxExporter.php # Gerador OOXML (.xlsx) em PHP puro padrão Microsoft Forms
 │   │
 │   ├── models/
 │   │   ├── Usuario.php
@@ -167,6 +170,7 @@ projeto_repack/
 │
 ├── tests/
 │   ├── test_fase5.php            # Testes integrados de aceitação das 5 fases
+│   ├── test_exportar_produtividade_xlsx.php # Validação OOXML/ZIP do XLSX padrão Forms
 │   └── test_router.php           # Testes de roteamento HTTP e middlewares
 │
 └── docs/
@@ -242,6 +246,12 @@ O checkout utiliza transação atômica (`BEGIN TRANSACTION`, `SELECT ... FOR UP
 1. **Importação via Painel de Gestão:** Em `app/views/gestao/estoque.php`, a gestão pode carregar relatórios CSV corporativos de perdas diárias.
 2. **Mapeamento de Motivos:** Em `app/models/ApontamentoBO.php` (`MAPEAMENTO_MOTIVOS`), novos motivos podem ser adicionados associando a `'lojinha'` ou `'descarte'`.
 3. **Sobreposição Interativa:** Caso o CSV apresente um motivo não cadastrado, o modal de prévia permite à gestora escolher o destino em tempo real via seletor dropdown antes de confirmar a gravação.
+
+### 7.4 Exportação de Produtividade em XLSX (Padrão Microsoft Forms)
+1. **Rota Protegida:** `GET /gestao/relatorios/exportar-produtividade-xlsx?data_inicio=YYYY-MM-DD&data_fim=YYYY-MM-DD`, executada por `RelatorioController::exportarProdutividadeXlsx()` sob o guard `AuthController::exigirGestao()`.
+2. **Fonte de Dados:** `ApontamentoProdutividade::listarParaExportacaoForms()` consulta todos os apontamentos com `deleted_at IS NULL`, filtrando por `ap.data_hora_inicio` (`00:00:00` a `23:59:59`).
+3. **Motor OOXML Puro:** `app/helpers/FormsXlsxExporter.php` gera o `.xlsx` sem dependências externas (usa `ZipArchive` com fallback PKZIP 2.0 via `gzdeflate` + `crc32`), contendo guia única `Sheet1`, `Table1` (`TableStyleMedium2` + `autoFilter`), largura `20` nas colunas `A..M` e as 13 colunas idênticas ao Microsoft Forms legado (com `origem` padrão `"Picking"`).
+4. **Validação Automatizada:** Execute `php tests/test_exportar_produtividade_xlsx.php` após qualquer ajuste de colunas ou formatação.
 
 ---
 

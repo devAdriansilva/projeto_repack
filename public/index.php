@@ -227,6 +227,10 @@ switch ($route) {
         (new RelatorioController())->exportarRelatoriosCsv();
         break;
 
+    case '/gestao/relatorios/exportar-produtividade-xlsx':
+        (new RelatorioController())->exportarProdutividadeXlsx();
+        break;
+
     // Gestão de Colaboradores e Controle de PINs
     case '/gestao/colaboradores':
         (new GestaoController())->colaboradores();

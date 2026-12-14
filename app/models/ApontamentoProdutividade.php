@@ -456,4 +456,57 @@ class ApontamentoProdutividade
         $stmt->execute($params);
         return $stmt->fetchAll();
     }
+
+    /**
+     * Lista todos os registros válidos de produtividade para exportação XLSX padrão Microsoft Forms.
+     * Filtra rigorosamente por ap.data_hora_inicio (00:00:00 até 23:59:59) e ap.deleted_at IS NULL,
+     * sem limite artificial de linhas e em ordem cronológica ascendente.
+     *
+     * @param string|null $dataInicio Formato YYYY-MM-DD
+     * @param string|null $dataFim Formato YYYY-MM-DD
+     * @return array
+     */
+    public static function listarParaExportacaoForms(?string $dataInicio = null, ?string $dataFim = null): array
+    {
+        $pdo = Database::getConnection();
+
+        $sql = "
+            SELECT
+                ap.id,
+                ap.produto_id,
+                ap.usuario_id,
+                ap.data_hora_inicio,
+                ap.data_hora_fim,
+                ap.pacotes_refeitos,
+                ap.duracao_segundos,
+                ap.origem_sincronizacao,
+                ap.created_at,
+                ap.updated_at,
+                p.codigo AS codigo_produto,
+                p.nome AS produto_nome,
+                u.nome AS operador_nome,
+                u.matricula AS operador_matricula
+            FROM apontamentos_produtividade ap
+            LEFT JOIN produtos p ON p.id = ap.produto_id
+            LEFT JOIN usuarios u ON u.id = ap.usuario_id
+            WHERE ap.deleted_at IS NULL
+        ";
+
+        $params = [];
+
+        if (!empty($dataInicio)) {
+            $sql .= " AND ap.data_hora_inicio >= :data_inicio";
+            $params['data_inicio'] = $dataInicio . ' 00:00:00';
+        }
+        if (!empty($dataFim)) {
+            $sql .= " AND ap.data_hora_inicio <= :data_fim";
+            $params['data_fim'] = $dataFim . ' 23:59:59';
+        }
+
+        $sql .= " ORDER BY ap.data_hora_inicio ASC, ap.id ASC";
+
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchAll();
+    }
 }

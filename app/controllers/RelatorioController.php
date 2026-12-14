@@ -380,6 +380,44 @@ class RelatorioController
     }
 
     /**
+     * Exporta o Relatório de Produtividade do Repack em arquivo .xlsx
+     * com guia única (Sheet1) e estrutura 100% compatível com o Microsoft Forms legado.
+     */
+    public function exportarProdutividadeXlsx(): void
+    {
+        require_once __DIR__ . '/../helpers/FormsXlsxExporter.php';
+
+        $dataInicio = trim((string)($_GET['data_inicio'] ?? ''));
+        $dataFim = trim((string)($_GET['data_fim'] ?? ''));
+
+        $registros = ApontamentoProdutividade::listarParaExportacaoForms(
+            $dataInicio !== '' ? $dataInicio : null,
+            $dataFim !== '' ? $dataFim : null
+        );
+
+        $binarioXlsx = FormsXlsxExporter::gerarBinarioXlsx($registros);
+
+        $nomeArquivo = 'produtividade_repack_' . date('Ymd_His') . '.xlsx';
+
+        LogSistema::registrar('INFO', "Exportação XLSX (Padrão Forms) de Produtividade gerada: {$nomeArquivo} (" . count($registros) . " registros)", [
+            'arquivo' => $nomeArquivo,
+            'data_inicio' => $dataInicio !== '' ? $dataInicio : null,
+            'data_fim' => $dataFim !== '' ? $dataFim : null,
+            'total_registros' => count($registros),
+            'gestor_id' => $_SESSION['usuario_id'] ?? null
+        ]);
+
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="' . $nomeArquivo . '"');
+        header('Content-Length: ' . strlen($binarioXlsx));
+        header('Cache-Control: max-age=0');
+        header('Pragma: public');
+
+        echo $binarioXlsx;
+        exit;
+    }
+
+    /**
      * Detecta se a requisição é assíncrona (AJAX / Fetch)
      */
     private function isAjax(): bool

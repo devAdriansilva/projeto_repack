@@ -113,17 +113,23 @@ require_once __DIR__ . '/../layouts/gestao_header.php';
 
         <div class="dropdown">
             <button class="btn btn-gestao btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
-                📥 Exportar CSV
+                📥 Exportar
             </button>
             <ul class="dropdown-menu dropdown-menu-end shadow-sm">
                 <li>
-                    <a class="dropdown-item" href="<?= APP_URL ?>/gestao/relatorios/exportar?tipo=bo&data_inicio=<?= urlencode($dataInicio) ?>&data_fim=<?= urlencode($dataFim) ?>">
-                        📦 Movimentação de Repack (B.O.)
+                    <a class="dropdown-item fw-semibold" href="<?= APP_URL ?>/gestao/relatorios/exportar-produtividade-xlsx?data_inicio=<?= urlencode($dataInicio) ?>&data_fim=<?= urlencode($dataFim) ?>">
+                        📊 Produtividade — Padrão Forms (.xlsx)
+                    </a>
+                </li>
+                <li><hr class="dropdown-divider"></li>
+                <li>
+                    <a class="dropdown-item" href="<?= APP_URL ?>/gestao/relatorios/exportar?tipo=produtividade&data_inicio=<?= urlencode($dataInicio) ?>&data_fim=<?= urlencode($dataFim) ?>">
+                        ⏱️ Produtividade Consolidada (.csv)
                     </a>
                 </li>
                 <li>
-                    <a class="dropdown-item" href="<?= APP_URL ?>/gestao/relatorios/exportar?tipo=produtividade&data_inicio=<?= urlencode($dataInicio) ?>&data_fim=<?= urlencode($dataFim) ?>">
-                        ⏱️ Produtividade da Equipe
+                    <a class="dropdown-item" href="<?= APP_URL ?>/gestao/relatorios/exportar?tipo=bo&data_inicio=<?= urlencode($dataInicio) ?>&data_fim=<?= urlencode($dataFim) ?>">
+                        📦 Movimentação de Repack / B.O. (.csv)
                     </a>
                 </li>
             </ul>
@@ -319,13 +325,20 @@ require_once __DIR__ . '/../layouts/gestao_header.php';
 <!-- 2. EXTRATO ANALÍTICO DE PRODUTIVIDADE DA EQUIPE (Seção 22.3) -->
 <!-- ============================================================= -->
 <div class="card-gestao mb-4">
-    <div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h4 class="fw-bold mb-0 text-dark d-flex align-items-center gap-2">
             <span>⏱️</span> 2. Extrato Analítico de Produtividade da Equipe
         </h4>
-        <span class="badge bg-light text-dark border">
-            Total de Ciclos: <?= (int)$relatorioProd['total_ciclos'] ?>
-        </span>
+        <div class="d-flex align-items-center gap-2">
+            <a href="<?= APP_URL ?>/gestao/relatorios/exportar-produtividade-xlsx?data_inicio=<?= urlencode($dataInicio) ?>&data_fim=<?= urlencode($dataFim) ?>"
+               class="btn btn-sm btn-success fw-bold no-print"
+               title="Exportar lançamentos individuais de produtividade em .xlsx idêntico ao Microsoft Forms">
+                📊 Exportar .xlsx (Forms)
+            </a>
+            <span class="badge bg-light text-dark border">
+                Total de Ciclos: <?= (int)$relatorioProd['total_ciclos'] ?>
+            </span>
+        </div>
     </div>
 
     <!-- Indicadores Gerais de Produtividade -->
