@@ -386,6 +386,7 @@ class RelatorioController
     public function exportarProdutividadeXlsx(): void
     {
         require_once __DIR__ . '/../helpers/FormsXlsxExporter.php';
+        require_once __DIR__ . '/../models/Configuracao.php';
 
         $dataInicio = trim((string)($_GET['data_inicio'] ?? ''));
         $dataFim = trim((string)($_GET['data_fim'] ?? ''));
@@ -394,8 +395,11 @@ class RelatorioController
             $dataInicio !== '' ? $dataInicio : null,
             $dataFim !== '' ? $dataFim : null
         );
+        $mediasHistoricas = ApontamentoProdutividade::obterMediasHistoricasDedicadas();
+        $operadorPadrao = Configuracao::obterOperadorPadrao();
+        $nomeOperadorPadrao = $operadorPadrao ? (string)$operadorPadrao['nome'] : null;
 
-        $binarioXlsx = FormsXlsxExporter::gerarBinarioXlsx($registros);
+        $binarioXlsx = FormsXlsxExporter::gerarBinarioXlsx($registros, $mediasHistoricas, $nomeOperadorPadrao);
 
         $nomeArquivo = 'produtividade_repack_' . date('Ymd_His') . '.xlsx';
 

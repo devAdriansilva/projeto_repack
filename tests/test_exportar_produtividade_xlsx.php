@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../app/config/config.php';
 require_once __DIR__ . '/../app/helpers/FormsXlsxExporter.php';
+require_once __DIR__ . '/../app/helpers/ProdutividadePesoHelper.php';
+require_once __DIR__ . '/../app/controllers/ProdutividadeController.php';
 
 echo "=================================================================\n";
 echo "TESTE AUTOMATIZADO: EXPORTAÇÃO XLSX PADRÃO FORMS (PRODUTIVIDADE)\n";
@@ -207,8 +209,8 @@ assertCheck(isset($mapaCelulas['C3']) && $mapaCelulas['C3']['v'] === $mapaCelula
 assertCheck(($mapaCelulas['D2']['v'] ?? null) === 'anonymous', 'Coluna D (Email) preenchida com "anonymous"');
 assertCheck(!isset($mapaCelulas['E2']) && !isset($mapaCelulas['F2']), 'Colunas E (Nome) e F (Hora da última modificação) permanecem vazias');
 assertCheck(($mapaCelulas['G2']['v'] ?? null) === '46352' && $mapaCelulas['G2']['s'] === '2', 'Coluna G (Data) usa serial inteiro 46352 com estilo s=2 (m/d/yyyy)');
-assertCheck(($mapaCelulas['H2']['v'] ?? null) === 'JOSE ADRIANO S SILVA', 'Coluna H (Nome ) traz o nome exato cadastrado em usuarios.nome');
-assertCheck(($mapaCelulas['H4']['v'] ?? null) === 'PEDRO CRUZ & CIA', 'Caracteres especiais (&) escapados corretamente em XML');
+assertCheck(($mapaCelulas['H2']['v'] ?? null) === 'Adriano Silva', 'Coluna H (Nome ) normaliza JOSE ADRIANO S SILVA para "Adriano Silva"');
+assertCheck(($mapaCelulas['H4']['v'] ?? null) === 'Pedro Cruz & Cia', 'Caracteres especiais (&) escapados corretamente e nome formatado com legibilidade');
 assertCheck(($mapaCelulas['I2']['v'] ?? null) === '38406' && ($mapaCelulas['I4']['v'] ?? null) === 'MIX-REFRI-200', 'Coluna I (Código do produto) preserva códigos numéricos e alfanuméricos');
 assertCheck(($mapaCelulas['J2']['v'] ?? null) === '64' && $mapaCelulas['J2']['t'] === '', 'Coluna J (Quantidade) gravada como número inteiro');
 assertCheck(($mapaCelulas['K2']['v'] ?? null) === 'Picking' && ($mapaCelulas['K4']['v'] ?? null) === 'Devolução', 'Coluna K (origem) usa "Picking" por padrão e respeita valor quando informado');
@@ -244,6 +246,110 @@ assertCheck(strpos($indexSrc, "'/gestao/relatorios/exportar-produtividade-xlsx'"
 
 $viewSrc = (string)file_get_contents(__DIR__ . '/../app/views/gestao/relatorios.php');
 assertCheck(strpos($viewSrc, '/gestao/relatorios/exportar-produtividade-xlsx') !== false, 'Botão/link de exportação XLSX presente em app/views/gestao/relatorios.php');
+
+// -----------------------------------------------------------------
+// 5. Ponderação por Tipo de Produto (3-4 min vs 5-6 min) e Lote Misto
+// -----------------------------------------------------------------
+echo "\n[5] Validando calibração de pesos (3-4 min vs 5-6 min) e redistribuição temporal...\n";
+
+$pesoCaculinha = ProdutividadePesoHelper::calcularPesoProduto('GUARANA CHP ANTARCTICA PET 200ML SH C/12', 'Cx/Fardo c/ 12 (182 - PET 200ML)');
+$pesoLata350   = ProdutividadePesoHelper::calcularPesoProduto('SKOL LATA 350ML SH C/12 NPAL', 'Cx/Fardo c/ 12 (032 - LATA 355)');
+$pesoLata473   = ProdutividadePesoHelper::calcularPesoProduto('ORIGINAL LT 473ML CX CARTAO C/12', 'Cx/Fardo c/ 12 (038 - LATA 473)');
+$pesoPet1L     = ProdutividadePesoHelper::calcularPesoProduto('GUARANA CHP ANTARCTICA PET 1L CAIXA C/12', 'Cx/Fardo c/ 12 (024 - PET 1)');
+$pesoPet2L     = ProdutividadePesoHelper::calcularPesoProduto('GUARANA CHP ANTARCTICA PET 2L CAIXA C/6', 'Cx/Fardo c/ 6 (025 - PET 2)');
+$pesoLn24      = ProdutividadePesoHelper::calcularPesoProduto('BUDWEISER OW 330ML CX C/24', 'Unidade');
+
+assertCheck($pesoCaculinha >= 3.0 && $pesoCaculinha <= 3.5, "Caçulinha PET 200ml calibrado em faixa 3-4 min (obtido: {$pesoCaculinha} min)");
+assertCheck($pesoLata350 >= 3.0 && $pesoLata350 <= 4.0, "Lata 350ml calibrada em faixa 3-4 min (obtido: {$pesoLata350} min)");
+assertCheck($pesoLata473 >= 3.5 && $pesoLata473 <= 4.0, "Lata 473ml calibrada em faixa 3-4 min (obtido: {$pesoLata473} min)");
+assertCheck($pesoPet1L >= 5.0 && $pesoPet1L <= 6.0, "PET 1L calibrado em faixa 5-6 min (obtido: {$pesoPet1L} min)");
+assertCheck($pesoPet2L >= 5.0 && $pesoPet2L <= 6.0, "PET 2L calibrado em faixa 5-6 min (obtido: {$pesoPet2L} min)");
+assertCheck($pesoLn24 >= 5.5 && $pesoLn24 <= 6.0, "Long Neck CX C/24 (mesmo com pacote_padrao='Unidade') calibrado em faixa 5-6 min (obtido: {$pesoLn24} min)");
+assertCheck($pesoPet2L > $pesoLata350 && $pesoLn24 > $pesoCaculinha, 'Itens maiores (>=1L / vidro 24un) possuem peso estritamente maior que latas/caçulinha');
+
+// Lote misto com 3 itens de 1 pacote cada, originalmente com rateio plano (10:00 -> 10:30 = 30 min = 1800s)
+$loteMisto = [
+    [
+        'id' => 501,
+        'usuario_id' => 2,
+        'operador_nome' => 'JOSE ADRIANO S SILVA',
+        'operador_perfil' => 'operador',
+        'codigo_produto' => '18152',
+        'produto_nome' => 'GUARANA CHP ANTARCTICA PET 200ML SH C/12',
+        'pacote_padrao' => 'Cx/Fardo c/ 12 (182 - PET 200ML)',
+        'pacotes_refeitos' => 1,
+        'data_hora_inicio' => '2026-12-03 10:00:00',
+        'data_hora_fim'    => '2026-12-03 10:10:00',
+        'duracao_segundos' => 600,
+        'created_at'       => '2026-12-03 11:00:00',
+        'updated_at'       => '2026-12-03 11:00:00',
+    ],
+    [
+        'id' => 502,
+        'usuario_id' => 2,
+        'operador_nome' => 'JOSE ADRIANO S SILVA',
+        'operador_perfil' => 'operador',
+        'codigo_produto' => '9068',
+        'produto_nome' => 'SKOL LATA 350ML SH C/12 NPAL',
+        'pacote_padrao' => 'Cx/Fardo c/ 12 (032 - LATA 355)',
+        'pacotes_refeitos' => 1,
+        'data_hora_inicio' => '2026-12-03 10:10:00',
+        'data_hora_fim'    => '2026-12-03 10:20:00',
+        'duracao_segundos' => 600,
+        'created_at'       => '2026-12-03 11:00:00',
+        'updated_at'       => '2026-12-03 11:00:00',
+    ],
+    [
+        'id' => 503,
+        'usuario_id' => 2,
+        'operador_nome' => 'JOSE ADRIANO S SILVA',
+        'operador_perfil' => 'operador',
+        'codigo_produto' => '2349',
+        'produto_nome' => 'GUARANA CHP ANTARCTICA PET 2L CAIXA C/6',
+        'pacote_padrao' => 'Cx/Fardo c/ 6 (025 - PET 2)',
+        'pacotes_refeitos' => 1,
+        'data_hora_inicio' => '2026-12-03 10:20:00',
+        'data_hora_fim'    => '2026-12-03 10:30:00',
+        'duracao_segundos' => 600,
+        'created_at'       => '2026-12-03 11:00:00',
+        'updated_at'       => '2026-12-03 11:00:00',
+    ],
+];
+
+$recalculado = ProdutividadePesoHelper::recalcularHorariosLotesParaExportacao($loteMisto);
+assertCheck($recalculado[0]['data_hora_inicio'] === '2026-12-03 10:00:00', 'Hora inicial do 1º item do lote preservada exatamente (10:00:00)');
+assertCheck($recalculado[2]['data_hora_fim'] === '2026-12-03 10:30:00', 'Hora final do último item do lote preservada exatamente (10:30:00)');
+assertCheck($recalculado[0]['data_hora_fim'] === $recalculado[1]['data_hora_inicio'] && $recalculado[1]['data_hora_fim'] === $recalculado[2]['data_hora_inicio'], 'Encadeamento contínuo preservado entre itens do lote');
+assertCheck($recalculado[2]['duracao_segundos'] > $recalculado[1]['duracao_segundos'] && $recalculado[1]['duracao_segundos'] > $recalculado[0]['duracao_segundos'], "Durações ponderadas corretamente: PET 2L ({$recalculado[2]['duracao_segundos']}s) > Lata 350ml ({$recalculado[1]['duracao_segundos']}s) > Caçulinha ({$recalculado[0]['duracao_segundos']}s)");
+
+// -----------------------------------------------------------------
+// 6. Blindagem de Operador do Repack (nunca cair em perfil 'gestao')
+// -----------------------------------------------------------------
+echo "\n[6] Validando blindagem do Operador do Repack...\n";
+
+$registroComGestor = [[
+    'id' => 601,
+    'usuario_id' => 1,
+    'operador_nome' => 'Coordenadora Ana Silva',
+    'operador_perfil' => 'gestao',
+    'codigo_produto' => '9068',
+    'produto_nome' => 'SKOL LATA 350ML SH C/12 NPAL',
+    'pacote_padrao' => 'Cx/Fardo c/ 12 (032 - LATA 355)',
+    'pacotes_refeitos' => 2,
+    'data_hora_inicio' => '2026-12-03 14:00:00',
+    'data_hora_fim'    => '2026-12-03 14:08:00',
+    'created_at'       => '2026-12-03 15:00:00',
+    'updated_at'       => '2026-12-03 15:00:00',
+]];
+$recalcGestor = ProdutividadePesoHelper::recalcularHorariosLotesParaExportacao($registroComGestor, [], 'JOSE ADRIANO S SILVA');
+assertCheck($recalcGestor[0]['operador_nome'] === 'Adriano Silva', 'Registro vinculado por engano a perfil gestao resolve automaticamente para operador padrão ("Adriano Silva")');
+
+// Testa ProdutividadeController::resolverOperadorId() rejeitando id=1 (gestao)
+$idResolvido = ProdutividadeController::resolverOperadorId(['usuario_id' => 1]);
+assertCheck($idResolvido !== 1 && $idResolvido > 0, "ProdutividadeController::resolverOperadorId() rejeita id=1 (gestao) e resolve para operador ativo #{$idResolvido}");
+
+$idPedro = ProdutividadeController::resolverOperadorId(['operador_id' => 3]);
+assertCheck($idPedro === 3, 'ProdutividadeController::resolverOperadorId() respeita operador explícito selecionado (#3 Pedro Cruz)');
 
 echo "\n=================================================================\n";
 echo "RESULTADO: {$passou} PASSOU | {$falhou} FALHOU\n";

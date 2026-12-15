@@ -11,6 +11,8 @@ declare(strict_types=1);
  * Utiliza ZipArchive como motor primário e fallback PKZIP nativo (gzdeflate + crc32)
  * caso a extensão zip não esteja habilitada no ambiente local.
  */
+require_once __DIR__ . '/ProdutividadePesoHelper.php';
+
 class FormsXlsxExporter
 {
     /**
@@ -36,25 +38,38 @@ class FormsXlsxExporter
     /**
      * Gera o conteúdo binário do arquivo .xlsx em memória.
      *
-     * @param array<int, array<string, mixed>> $registros Registros vindos de ApontamentoProdutividade::listarParaExportacaoForms()
+     * @param array<int, array<string, mixed>> $registros               Registros vindos de ApontamentoProdutividade::listarParaExportacaoForms()
+     * @param array<string, float>             $mediasHistoricasPorSku  Mapa opcional [codigo_produto => minutos/pacote] de ciclos dedicados
+     * @param string|null                      $nomeOperadorPadrao      Fallback de operador do Repack (ex: Configuracao::obterOperadorPadrao()['nome'])
      * @return string Binário do arquivo .xlsx pronto para download ou gravação em disco
      */
-    public static function gerarBinarioXlsx(array $registros): string
-    {
-        $totalRegistros = count($registros);
+    public static function gerarBinarioXlsx(
+        array $registros,
+        array $mediasHistoricasPorSku = [],
+        ?string $nomeOperadorPadrao = null
+    ): string {
+        // Recalcula horários intermediários de lotes consolidados com ponderação por tipo de produto
+        // e normaliza o nome do operador do Repack (preservando início/fim reais de cada lote)
+        $registrosAjustados = ProdutividadePesoHelper::recalcularHorariosLotesParaExportacao(
+            $registros,
+            $mediasHistoricasPorSku,
+            $nomeOperadorPadrao
+        );
+
+        $totalRegistros = count($registrosAjustados);
         // Tabela oficial do Excel exige ao menos 1 linha de dados abaixo do cabeçalho
         $ultimaLinhaTabela = max(2, $totalRegistros + 1);
         $intervaloTabela = 'A1:M' . $ultimaLinhaTabela;
 
         $arquivosXml = [
-            '[Content_Types].xml'           => self::gerarContentTypesXml(),
-            '_rels/.rels'                   => self::gerarRootRelsXml(),
-            'xl/workbook.xml'               => self::gerarWorkbookXml(),
-            'xl/_rels/workbook.xml.rels'    => self::gerarWorkbookRelsXml(),
-            'xl/styles.xml'                 => self::gerarStylesXml(),
-            'xl/worksheets/sheet1.xml'      => self::gerarSheet1Xml($registros, $ultimaLinhaTabela),
+            '[Content_Types].xml'                 => self::gerarContentTypesXml(),
+            '_rels/.rels'                         => self::gerarRootRelsXml(),
+            'xl/workbook.xml'                     => self::gerarWorkbookXml(),
+            'xl/_rels/workbook.xml.rels'          => self::gerarWorkbookRelsXml(),
+            'xl/styles.xml'                       => self::gerarStylesXml(),
+            'xl/worksheets/sheet1.xml'            => self::gerarSheet1Xml($registrosAjustados, $ultimaLinhaTabela),
             'xl/worksheets/_rels/sheet1.xml.rels' => self::gerarSheet1RelsXml(),
-            'xl/tables/table1.xml'          => self::gerarTable1Xml($intervaloTabela),
+            'xl/tables/table1.xml'                => self::gerarTable1Xml($intervaloTabela),
         ];
 
         return self::empacotarZip($arquivosXml);

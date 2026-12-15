@@ -7,6 +7,7 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../helpers/ProdutividadePesoHelper.php';
 
 class ApontamentoProdutividade
 {
@@ -127,90 +128,100 @@ class ApontamentoProdutividade
 
         $duracaoTotalSegundos = (int)($fimTs - $inicioTs);
 
-        // Valida e calcula soma total de pacotes do lote
+        // Valida e filtra itens válidos do lote
+        $itensValidos = [];
         $totalPacotes = 0;
+        $produtoIds = [];
         foreach ($itens as $item) {
+            $pid = (int)($item['produto_id'] ?? 0);
             $qtd = (int)($item['pacotes_refeitos'] ?? 0);
-            if ($qtd <= 0) {
+            if ($pid <= 0 || $qtd <= 0) {
                 continue;
             }
+            $itensValidos[] = [
+                'produto_id'       => $pid,
+                'pacotes_refeitos' => $qtd,
+            ];
+            $produtoIds[$pid] = $pid;
             $totalPacotes += $qtd;
         }
 
-        if ($totalPacotes <= 0) {
+        if ($totalPacotes <= 0 || empty($itensValidos)) {
             throw new InvalidArgumentException("O lote deve conter pelo menos 1 pacote reembalado.");
         }
 
         $tempoMedioPorPacote = (float)($duracaoTotalSegundos / $totalPacotes);
 
         $pdo = Database::getConnection();
+
+        // Carrega metadados dos produtos (nome, codigo, pacote_padrao) para ponderação por embalagem
+        $mapaProdutos = [];
+        $idsLista = array_values($produtoIds);
+        $placeholders = implode(',', array_fill(0, count($idsLista), '?'));
+        $stmtProds = $pdo->prepare("SELECT id, codigo, nome, pacote_padrao FROM produtos WHERE id IN ({$placeholders})");
+        $stmtProds->execute($idsLista);
+        foreach ($stmtProds->fetchAll() as $pRow) {
+            $mapaProdutos[(int)$pRow['id']] = $pRow;
+        }
+
+        // Carrega médias históricas de ciclos dedicados (sem rateio artificial) para refinar pesos
+        $mediasHistoricas = self::obterMediasHistoricasDedicadas();
+
+        // Calcula o peso de cada item do lote
+        foreach ($itensValidos as $idx => &$itemVal) {
+            $meta = $mapaProdutos[$itemVal['produto_id']] ?? null;
+            $sku = $meta ? (string)$meta['codigo'] : '';
+            $mediaSku = ($sku !== '' && isset($mediasHistoricas[$sku])) ? (float)$mediasHistoricas[$sku] : null;
+            $itemVal['peso'] = ProdutividadePesoHelper::calcularPesoProduto(
+                $meta ? (string)$meta['nome'] : '',
+                $meta ? ($meta['pacote_padrao'] ?? null) : null,
+                $mediaSku
+            );
+        }
+        unset($itemVal);
+
+        $distribuicao = ProdutividadePesoHelper::distribuirDuracaoPonderada($itensValidos, $inicioTs, $fimTs);
+
         $pdo->beginTransaction();
 
         try {
             $idsCriados = [];
-            $tempoAcumulado = $inicioTs;
-            $segundosAlocados = 0;
-            $totalItens = count($itens);
-            $contador = 0;
+            $createdAt = !empty($dadosLote['created_at']) 
+                ? date('Y-m-d H:i:s', strtotime($dadosLote['created_at'])) 
+                : date('Y-m-d H:i:s');
 
-            foreach ($itens as $item) {
-                $contador++;
-                $produtoId = (int)($item['produto_id'] ?? 0);
-                $pacotes = (int)($item['pacotes_refeitos'] ?? 0);
+            $stmt = $pdo->prepare("
+                INSERT INTO apontamentos_produtividade (
+                    produto_id,
+                    usuario_id,
+                    data_hora_inicio,
+                    data_hora_fim,
+                    pacotes_refeitos,
+                    duracao_segundos,
+                    origem_sincronizacao,
+                    created_at
+                ) VALUES (
+                    :produto_id,
+                    :usuario_id,
+                    :data_hora_inicio,
+                    :data_hora_fim,
+                    :pacotes_refeitos,
+                    :duracao_segundos,
+                    :origem_sincronizacao,
+                    :created_at
+                )
+            ");
 
-                if ($produtoId <= 0 || $pacotes <= 0) {
-                    continue;
-                }
-
-                // Ajusta arredondamento no último item para fechar a duração total precisa
-                if ($contador === $totalItens) {
-                    $duracaoItem = $duracaoTotalSegundos - $segundosAlocados;
-                } else {
-                    $duracaoItem = (int)round(($pacotes / $totalPacotes) * $duracaoTotalSegundos);
-                    $segundosAlocados += $duracaoItem;
-                }
-
-                if ($duracaoItem < 1) {
-                    $duracaoItem = 1;
-                }
-
-                $itemInicioTs = $tempoAcumulado;
-                $itemFimTs = $itemInicioTs + $duracaoItem;
-                $tempoAcumulado = $itemFimTs;
-
-                $stmt = $pdo->prepare("
-                    INSERT INTO apontamentos_produtividade (
-                        produto_id,
-                        usuario_id,
-                        data_hora_inicio,
-                        data_hora_fim,
-                        pacotes_refeitos,
-                        duracao_segundos,
-                        origem_sincronizacao,
-                        created_at
-                    ) VALUES (
-                        :produto_id,
-                        :usuario_id,
-                        :data_hora_inicio,
-                        :data_hora_fim,
-                        :pacotes_refeitos,
-                        :duracao_segundos,
-                        :origem_sincronizacao,
-                        :created_at
-                    )
-                ");
-
-                $createdAt = !empty($dadosLote['created_at']) 
-                    ? date('Y-m-d H:i:s', strtotime($dadosLote['created_at'])) 
-                    : date('Y-m-d H:i:s');
+            foreach ($itensValidos as $idx => $item) {
+                $faixa = $distribuicao[$idx];
 
                 $stmt->execute([
-                    'produto_id' => $produtoId,
+                    'produto_id' => $item['produto_id'],
                     'usuario_id' => $usuarioId,
-                    'data_hora_inicio' => date('Y-m-d H:i:s', $itemInicioTs),
-                    'data_hora_fim' => date('Y-m-d H:i:s', $itemFimTs),
-                    'pacotes_refeitos' => $pacotes,
-                    'duracao_segundos' => $duracaoItem,
+                    'data_hora_inicio' => date('Y-m-d H:i:s', $faixa['inicio_ts']),
+                    'data_hora_fim' => date('Y-m-d H:i:s', $faixa['fim_ts']),
+                    'pacotes_refeitos' => $item['pacotes_refeitos'],
+                    'duracao_segundos' => $faixa['duracao_segundos'],
                     'origem_sincronizacao' => $origem,
                     'created_at' => $createdAt
                 ]);
@@ -484,8 +495,10 @@ class ApontamentoProdutividade
                 ap.updated_at,
                 p.codigo AS codigo_produto,
                 p.nome AS produto_nome,
+                p.pacote_padrao,
                 u.nome AS operador_nome,
-                u.matricula AS operador_matricula
+                u.matricula AS operador_matricula,
+                u.perfil AS operador_perfil
             FROM apontamentos_produtividade ap
             LEFT JOIN produtos p ON p.id = ap.produto_id
             LEFT JOIN usuarios u ON u.id = ap.usuario_id
@@ -508,5 +521,52 @@ class ApontamentoProdutividade
         $stmt = $pdo->prepare($sql);
         $stmt->execute($params);
         return $stmt->fetchAll();
+    }
+
+    /**
+     * Calcula a média real em minutos por pacote apenas para SKUs que possuem
+     * ciclos dedicados (1 único produto naquela submissão), evitando contaminação
+     * por rateios planos antigos.
+     *
+     * @return array<string, float> Mapa [codigo_produto => media_minutos_por_pacote]
+     */
+    public static function obterMediasHistoricasDedicadas(): array
+    {
+        try {
+            $pdo = Database::getConnection();
+            $stmt = $pdo->query("
+                SELECT
+                    p.codigo AS codigo_produto,
+                    SUM(ap.duracao_segundos) AS total_segundos,
+                    SUM(ap.pacotes_refeitos) AS total_pacotes
+                FROM apontamentos_produtividade ap
+                INNER JOIN produtos p ON p.id = ap.produto_id
+                INNER JOIN (
+                    SELECT usuario_id, created_at
+                    FROM apontamentos_produtividade
+                    WHERE deleted_at IS NULL
+                    GROUP BY usuario_id, created_at
+                    HAVING COUNT(*) = 1
+                ) dedicados
+                    ON dedicados.usuario_id = ap.usuario_id
+                   AND dedicados.created_at = ap.created_at
+                WHERE ap.deleted_at IS NULL
+                  AND ap.pacotes_refeitos > 0
+                  AND ap.duracao_segundos > 0
+                GROUP BY p.codigo
+            ");
+
+            $medias = [];
+            foreach ($stmt->fetchAll() as $row) {
+                $pct = (int)$row['total_pacotes'];
+                $seg = (int)$row['total_segundos'];
+                if ($pct > 0 && $seg > 0) {
+                    $medias[(string)$row['codigo_produto']] = round(($seg / $pct) / 60.0, 3);
+                }
+            }
+            return $medias;
+        } catch (\Throwable $e) {
+            return [];
+        }
     }
 }

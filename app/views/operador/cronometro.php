@@ -36,10 +36,45 @@ require_once __DIR__ . '/../layouts/header.php';
 </div>
 
 <!-- ============================================================= -->
-<!-- BLOCO 1: PERÍODO DO LOTE / TURNO TRABALHADO                   -->
+<!-- BLOCO 1: OPERADOR E PERÍODO DO LOTE / TURNO TRABALHADO        -->
 <!-- ============================================================= -->
 <div class="urna-card" style="width: 100%; padding: 14px 12px; border-radius: 16px; border: 2.5px solid #0F172A; background: #FFFFFF; margin-bottom: 14px; box-shadow: 0 3px 10px rgba(0,0,0,0.05);">
-    
+
+    <!-- Seção 0: OPERADOR DO REPACK (Seleção explícita com 1 toque) -->
+    <?php
+    $operadorInicialId = (int)($loteSessao['operador_id'] ?? ($operadorAtivoId ?: ($operadorPadrao['id'] ?? 0)));
+    $operadorInicialNome = (string)($loteSessao['operador_nome'] ?? ($operadorAtivoNome !== 'Selecionar Operador' ? $operadorAtivoNome : ($operadorPadrao['nome'] ?? '')));
+    if ($operadorInicialId > 0 && !empty($operadoresAtivos)) {
+        foreach ($operadoresAtivos as $opItem) {
+            if ((int)$opItem['id'] === $operadorInicialId) {
+                $operadorInicialNome = (string)$opItem['nome'];
+                break;
+            }
+        }
+    }
+    ?>
+    <div style="margin-bottom: 12px; border-bottom: 1.5px solid #E2E8F0; padding-bottom: 10px;">
+        <div style="font-size: 15px; font-weight: 900; color: #0F172A; text-transform: uppercase; margin-bottom: 8px; text-align: center; letter-spacing: 0.5px;">
+            👷 OPERADOR DO REPACK:
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px;">
+            <?php foreach ($operadoresAtivos as $opItem):
+                $opItemId = (int)$opItem['id'];
+                $opItemNome = (string)$opItem['nome'];
+                $selecionado = ($opItemId === $operadorInicialId);
+            ?>
+                <button type="button"
+                        class="btn-urna btn-operador-lote"
+                        data-operador-id="<?= $opItemId ?>"
+                        data-operador-nome="<?= sanitize_html($opItemNome) ?>"
+                        onclick="selecionarOperadorLote(<?= $opItemId ?>, '<?= sanitize_html($opItemNome) ?>')"
+                        style="min-height: 54px; padding: 6px 10px; border-radius: 12px; font-size: 15px; font-weight: 900; touch-action: manipulation; <?= $selecionado ? 'background: #EFF6FF; color: #1E3A8A; border: 3px solid #2563EB; box-shadow: 0 3px 8px rgba(37,99,235,0.18); opacity: 1;' : 'background: #F1F5F9; color: #334155; border: 2px solid #94A3B8; opacity: 0.7;' ?>">
+                    <span>👤 <?= sanitize_html($opItemNome) ?></span>
+                </button>
+            <?php endforeach; ?>
+        </div>
+    </div>
+
     <!-- Seção 1A: DATA DA PRODUÇÃO (Hoje, Ontem ou Outra) -->
     <div style="font-size: 16px; font-weight: 900; color: #0F172A; text-transform: uppercase; margin-bottom: 8px; text-align: center; letter-spacing: 0.5px;">
         1. DATA DA REEMBALAGEM:
@@ -334,12 +369,43 @@ const PRODUTOS = <?= json_encode($produtosJson, JSON_UNESCAPED_UNICODE) ?>;
 const LOTE_EM_SESSAO = <?= json_encode($loteSessao, JSON_UNESCAPED_UNICODE) ?>;
 
 // Estado reativo do lote
+let operadorSelecionadoId = <?= (int)$operadorInicialId ?>;
+let operadorSelecionadoNome = <?= json_encode($operadorInicialNome, JSON_UNESCAPED_UNICODE) ?>;
 let produtoAtivo = null;
 let quantidadeAtual = 1;
 let turnoAtual = 'manha'; // 'manha', 'tarde', 'outro'
 let dataProducaoAtual = ''; // YYYY-MM-DD
 let tipoDataAtual = 'hoje'; // 'hoje', 'ontem', 'outra'
 let itensLote = [];
+
+function selecionarOperadorLote(id, nome) {
+    operadorSelecionadoId = parseInt(id, 10) || 0;
+    operadorSelecionadoNome = nome || '';
+    aplicarVisualOperadorLote(operadorSelecionadoId);
+    if (typeof selecionarOperador === 'function' && operadorSelecionadoId > 0) {
+        selecionarOperador(operadorSelecionadoId, operadorSelecionadoNome);
+    }
+    salvarRascunhoLote();
+}
+
+function aplicarVisualOperadorLote(idAtivo) {
+    document.querySelectorAll('.btn-operador-lote').forEach(btn => {
+        const bid = parseInt(btn.getAttribute('data-operador-id'), 10);
+        if (bid === parseInt(idAtivo, 10)) {
+            btn.style.background = '#EFF6FF';
+            btn.style.color = '#1E3A8A';
+            btn.style.border = '3px solid #2563EB';
+            btn.style.boxShadow = '0 3px 8px rgba(37,99,235,0.18)';
+            btn.style.opacity = '1';
+        } else {
+            btn.style.background = '#F1F5F9';
+            btn.style.color = '#334155';
+            btn.style.border = '2px solid #94A3B8';
+            btn.style.boxShadow = 'none';
+            btn.style.opacity = '0.7';
+        }
+    });
+}
 
 // 1. Inicialização e Restauração de Rascunho
 window.addEventListener('DOMContentLoaded', () => {
@@ -954,6 +1020,8 @@ function salvarRascunhoLote() {
     const hFim = document.getElementById('inputHoraFim').value || '12:00';
 
     const rascunho = {
+        operador_id: operadorSelecionadoId,
+        operador_nome: operadorSelecionadoNome,
         data_producao: dataProducaoAtual,
         tipo_data: tipoDataAtual,
         turno: turnoAtual,
@@ -989,6 +1057,13 @@ function restaurarRascunhoLote() {
 
     try {
         itensLote = salvo.itens;
+        if (salvo.operador_id) {
+            operadorSelecionadoId = parseInt(salvo.operador_id, 10) || operadorSelecionadoId;
+            if (salvo.operador_nome) {
+                operadorSelecionadoNome = salvo.operador_nome;
+            }
+            aplicarVisualOperadorLote(operadorSelecionadoId);
+        }
         if (salvo.data_producao) {
             dataProducaoAtual = salvo.data_producao;
         }
@@ -1036,6 +1111,8 @@ function validarAvancoLote(e) {
     const duracaoSeg = calcularSegundosEntreHorarios(hInicio, hFim);
 
     const payload = {
+        operador_id: operadorSelecionadoId,
+        operador_nome: operadorSelecionadoNome,
         data_producao: dataProducaoAtual || formatarDataIso(new Date()),
         tipo_data: tipoDataAtual,
         turno: turnoAtual,

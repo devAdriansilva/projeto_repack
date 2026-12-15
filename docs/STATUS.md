@@ -1749,6 +1749,27 @@
       - Bateria integrada `tests/test_fase5.php` aprovada com 35/35 sucessos (zero regressões).
       - Versão da aplicação incrementada para `v2.23` em `app/config/config.php` e `public/service-worker.js`.
 
+  - [x] **MANUT-130 (14/12/2026):** Correção da Identificação do Operador do Repack e Ponderação Temporal por Tipo de Produto (Salvamento de Lotes e Exportação `.xlsx`).
+    - **Demanda do Usuário & Diagnóstico:**
+      1. A coluna `H` (`Nome `) do `.xlsx` podia exibir o nome do usuário administrativo (`gestao`) devido ao fallback `?? 1` em `app/views/operador/cronometro_resumo.php` e à ausência de seletor visível de operador na tela de produção. Além disso, o operador principal (`JOSE ADRIANO S SILVA` em produção) deveria ser exibido como `Adriano Silva` no padrão do Forms legado.
+      2. Lotes consolidados dividiam a duração igualmente por pacote (`total_segundos / total_pacotes`), atribuindo intervalos idênticos tanto para pacotes menores (latas, caçulinha — ritmo real `3–4 min`) quanto para garrafas ≥ 1L e caixas pesadas de vidro (ritmo real `5–6 min`).
+    - **Soluções Implementadas:**
+      - **Motor de Ponderação e Normalização (`app/helpers/ProdutividadePesoHelper.php`):**
+        - Criada classificação de peso em minutos de referência por pacote analisando `produtos.pacote_padrao` + `produtos.nome` (`3,0 min` Caçulinha/269ml/250ml → `3,5 min` Latas 350ml/Multipacks → `4,0 min` Latão 473ml/PET 500ml c/12 → `4,5 min` Long Neck Six-Pack → `5,0 min` Garrafas 1L/1,5L/600ml → `5,5 min` PET 2L/2,5L → `6,0 min` Vidro 20–24un/PET 3,3L–5L), combinada moderadamente (65%/35%) com médias históricas dedicadas do SKU quando existentes.
+        - Implementado `distribuirDuracaoPonderada()` (método dos maiores restos) e `recalcularHorariosLotesParaExportacao()`, preservando rigorosamente a `Hora inicial` do 1º item e a `Hora final` do último item de cada lote consolidado (sem travas artificiais de turno).
+        - Implementado `formatarNomeOperadorParaForms()`, normalizando variações de `JOSE ADRIANO S SILVA` para `Adriano Silva` e aplicando fallback seguro para o operador padrão caso algum registro legado esteja sob perfil `gestao`.
+      - **Identificação Explícita do Operador do Repack (`app/views/operador/cronometro.php`, `cronometro_resumo.php` e `app/controllers/ProdutividadeController.php`):**
+        - Adicionado seletor tátil **👷 OPERADOR DO REPACK** na tela de lançamento de produção e destaque no cartão de conferência, eliminando o fallback `?? 1` da Gestão.
+        - Criado `ProdutividadeController::resolverOperadorId()` garantindo que apenas usuários ativos com `perfil === 'operador'` sejam gravados em `apontamentos_produtividade.usuario_id` (com fallback para `Configuracao::obterOperadorPadrao()`).
+      - **Integração no Salvamento e Exportador (`app/models/ApontamentoProdutividade.php`, `app/helpers/FormsXlsxExporter.php` e `app/controllers/RelatorioController.php`):**
+        - `ApontamentoProdutividade::salvarLote()` passa a gravar novos lotes consolidados já ponderados por tipo de produto.
+        - `ApontamentoProdutividade::obterMediasHistoricasDedicadas()` calcula médias reais apenas de ciclos isolados (1 produto por submissão).
+        - `FormsXlsxExporter::gerarBinarioXlsx()` aplica o recálculo ponderado e a normalização do operador preservando intactas `Sheet1`, `Table1` (`TableStyleMedium2` + `autoFilter`) e as 13 colunas.
+    - **Testes & Versionamento:**
+      - Suíte `tests/test_exportar_produtividade_xlsx.php` expandida e aprovada com 58/58 asserções.
+      - Bateria integrada `tests/test_fase5.php` aprovada com 35/35 sucessos (zero regressões).
+      - Versão da aplicação incrementada para `v2.24` em `app/config/config.php` e `public/service-worker.js`.
+
 ---
 
 ## Próximo Passo

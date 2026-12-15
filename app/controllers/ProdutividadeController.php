@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../models/ApontamentoProdutividade.php';
 require_once __DIR__ . '/../models/Produto.php';
+require_once __DIR__ . '/../models/Usuario.php';
+require_once __DIR__ . '/../models/Configuracao.php';
 
 class ProdutividadeController
 {
@@ -113,9 +115,7 @@ class ProdutividadeController
             $raw = file_get_contents('php://input');
             $dados = json_decode($raw, true) ?? [];
 
-            if (empty($dados['usuario_id']) && !empty($_SESSION['operador_id'])) {
-                $dados['usuario_id'] = (int)$_SESSION['operador_id'];
-            }
+            $dados['usuario_id'] = self::resolverOperadorId($dados);
 
             // Se for envio em lote com múltiplos itens
             if (!empty($dados['itens']) && is_array($dados['itens'])) {
@@ -145,6 +145,53 @@ class ProdutividadeController
                 'error' => (defined('APP_ENV') && APP_ENV === 'development') ? $e->getMessage() : 'Erro interno.'
             ], JSON_UNESCAPED_UNICODE);
         }
+    }
+
+    /**
+     * Resolve o ID de um Operador do Repack ativo para gravação da produtividade,
+     * impedindo atribuição acidental à conta administrativa ('gestao').
+     *
+     * Prioridade:
+     * 1. operador_id ou usuario_id explícito no payload (se perfil === 'operador' e ativo)
+     * 2. $_SESSION['operador_id'] (se perfil === 'operador' e ativo)
+     * 3. Operador padrão global configurado (Configuracao::obterOperadorPadrao())
+     *
+     * @param array<string, mixed> $dados
+     * @return int
+     */
+    public static function resolverOperadorId(array $dados): int
+    {
+        $candidatos = [];
+        if (!empty($dados['operador_id'])) {
+            $candidatos[] = (int)$dados['operador_id'];
+        }
+        if (!empty($dados['usuario_id'])) {
+            $candidatos[] = (int)$dados['usuario_id'];
+        }
+        if (!empty($_SESSION['operador_id'])) {
+            $candidatos[] = (int)$_SESSION['operador_id'];
+        }
+
+        foreach (array_unique($candidatos) as $candId) {
+            if ($candId <= 0) {
+                continue;
+            }
+            $u = Usuario::buscarPorId($candId);
+            if ($u && (int)$u['ativo'] === 1 && ($u['perfil'] ?? '') === 'operador') {
+                $_SESSION['operador_id'] = (int)$u['id'];
+                $_SESSION['operador_nome'] = (string)$u['nome'];
+                return (int)$u['id'];
+            }
+        }
+
+        $padrao = Configuracao::obterOperadorPadrao();
+        if ($padrao && !empty($padrao['id'])) {
+            $_SESSION['operador_id'] = (int)$padrao['id'];
+            $_SESSION['operador_nome'] = (string)$padrao['nome'];
+            return (int)$padrao['id'];
+        }
+
+        return (int)($dados['usuario_id'] ?? ($_SESSION['operador_id'] ?? 0));
     }
 
     /**

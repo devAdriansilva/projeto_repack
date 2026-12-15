@@ -74,6 +74,18 @@ $tempoMedioTexto = ($minMedio > 0 ? "{$minMedio} min " : "") . "{$segMedio} s / 
 
 $pageTitle = "Produção - Conferência do Lote";
 require_once __DIR__ . '/../layouts/header.php';
+
+// Resolve o Operador do Repack selecionado (nunca usa fallback id=1 da Gestão)
+$operadorIdLote = (int)($dadosLote['operador_id'] ?? ($operadorAtivoId ?: ($operadorPadrao['id'] ?? 0)));
+$operadorNomeLote = (string)($dadosLote['operador_nome'] ?? ($operadorAtivoNome !== 'Selecionar Operador' ? $operadorAtivoNome : ($operadorPadrao['nome'] ?? '')));
+if ($operadorIdLote > 0 && !empty($operadoresAtivos)) {
+    foreach ($operadoresAtivos as $opItem) {
+        if ((int)$opItem['id'] === $operadorIdLote) {
+            $operadorNomeLote = (string)$opItem['nome'];
+            break;
+        }
+    }
+}
 ?>
 
 <div style="text-align: center; margin-bottom: 12px;">
@@ -90,8 +102,13 @@ require_once __DIR__ . '/../layouts/header.php';
 <!-- ============================================================= -->
 <div class="urna-card" style="width: 100%; padding: 14px 12px; border-radius: 16px; border: 2.5px solid #0F172A; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.06); background: #FFFFFF; margin-bottom: 14px;">
     
-    <!-- Linha 0: Data da Produção em Destaque -->
+    <!-- Linha 0: Operador e Data da Produção em Destaque -->
     <div style="border-bottom: 1.5px solid #E2E8F0; padding-bottom: 10px; margin-bottom: 10px; text-align: center;">
+        <div style="display: inline-flex; align-items: center; gap: 6px; background: #EFF6FF; border: 1.5px solid #93C5FD; color: #1E3A8A; padding: 4px 12px; border-radius: 9999px; font-size: 13px; font-weight: 900; margin-bottom: 8px;">
+            <span>👷 OPERADOR:</span>
+            <span id="displayOperadorResumo"><?= sanitize_html($operadorNomeLote !== '' ? $operadorNomeLote : 'Operador Padrão') ?></span>
+        </div>
+        <br>
         <span style="font-size: 13px; font-weight: 900; color: #64748B; text-transform: uppercase;">DATA DA PRODUÇÃO:</span>
         <div style="font-size: 20px; font-weight: 900; color: #0F172A; margin-top: 2px;">
             📅 <?= $dataProducaoFormatada ?> <span style="color: #059669; font-size: 15px; font-weight: 900;"><?= $sufixoData ?></span>
@@ -175,6 +192,8 @@ require_once __DIR__ . '/../layouts/header.php';
 <script>
 // Array mutável e reativo de itens na tela de resumo
 let itensLoteResumo = <?= json_encode($itens, JSON_UNESCAPED_UNICODE) ?>;
+const operadorIdLote = <?= (int)$operadorIdLote ?>;
+const operadorNomeLote = <?= json_encode($operadorNomeLote, JSON_UNESCAPED_UNICODE) ?>;
 const duracaoTotalSegundos = <?= $duracaoTotalSegundos ?>;
 const dataProducaoLote = '<?= sanitize_html($dataProducao) ?>';
 const turnoLote = '<?= sanitize_html($dadosLote['turno'] ?? 'manha') ?>';
@@ -313,6 +332,8 @@ function atualizarTotaisResumo() {
 function sincronizarLoteLocalStorage() {
     try {
         const rascunho = {
+            operador_id: operadorIdLote,
+            operador_nome: operadorNomeLote,
             data_producao: dataProducaoLote,
             turno: turnoLote,
             hora_inicio: horaInicioLote,
@@ -343,7 +364,7 @@ async function confirmarLoteProducao() {
     btn.disabled = true;
     btn.innerText = 'GRAVANDO...';
 
-    const operadorId = <?= (int)($_SESSION['operador_id'] ?? 1) ?>;
+    const operadorId = operadorIdLote || parseInt(localStorage.getItem('repack_operador_id') || '0', 10) || 0;
     const dataRef = dataProducaoLote || formatarDataLocalIso(new Date());
 
     const horaIni = horaInicioLote;
@@ -364,6 +385,7 @@ async function confirmarLoteProducao() {
     }));
 
     const payload = {
+        operador_id: operadorId,
         usuario_id: operadorId,
         data_hora_inicio: dataHoraInicio,
         data_hora_fim: dataHoraFim,
